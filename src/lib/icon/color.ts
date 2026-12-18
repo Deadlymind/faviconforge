@@ -1,0 +1,35 @@
+export type Rgb = [number, number, number];
+
+/** Normalise "#abc", "abc" or "#aabbcc" to "#aabbcc"; null when it is not a hex colour. */
+export function normalizeHex(value: string): string | null {
+  const match = /^\s*#?([0-9a-f]{3}|[0-9a-f]{6})\s*$/i.exec(value);
+  if (!match) return null;
+  let hex = match[1].toLowerCase();
+  if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+  return `#${hex}`;
+}
+
+export function hexToRgb(value: string): Rgb {
+  const hex = normalizeHex(value) ?? "#000000";
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+}
+
+export function mixRgb(a: Rgb, b: Rgb, t = 0.5): Rgb {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function channel(value: number) {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+export function luminance([r, g, b]: Rgb) {
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+/** WCAG contrast ratio, 1 (identical) to 21 (black on white). */
+export function contrastRatio(a: Rgb, b: Rgb) {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}

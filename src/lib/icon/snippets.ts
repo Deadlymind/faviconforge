@@ -1,0 +1,138 @@
+import type { WebAppSettings } from "./types";
+
+export const FILES = {
+  ico: "favicon.ico",
+  png16: "favicon-16x16.png",
+  png32: "favicon-32x32.png",
+  png48: "favicon-48x48.png",
+  apple: "apple-touch-icon.png",
+  any192: "icon-192.png",
+  any512: "icon-512.png",
+  maskable192: "icon-maskable-192.png",
+  maskable512: "icon-maskable-512.png",
+  svg: "favicon.svg",
+  manifest: "site.webmanifest",
+  head: "head.html",
+} as const;
+
+/** "/" → "/", "assets/icons" → "/assets/icons/", "https://cdn.x/y" → "https://cdn.x/y/". */
+export function normalizeBasePath(value: string): string {
+  let path = value.trim();
+  if (!path) return "/";
+  if (!/^(https?:)?\/\//i.test(path) && !path.startsWith("/") && !path.startsWith(".")) path = `/${path}`;
+  if (!path.endsWith("/")) path += "/";
+  return path;
+}
+
+function escAttr(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+export interface ManifestIcon {
+  src: string;
+  sizes: string;
+  type: string;
+  purpose: "any" | "maskable";
+}
+
+export function manifestIcons(base: string): ManifestIcon[] {
+  return [
+    { src: `${base}${FILES.any192}`, sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: `${base}${FILES.any512}`, sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: `${base}${FILES.maskable192}`, sizes: "192x192", type: "image/png", purpose: "maskable" },
+    { src: `${base}${FILES.maskable512}`, sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ];
+}
+
+export function buildManifest(app: WebAppSettings): string {
+  const base = normalizeBasePath(app.basePath);
+  const manifest = {
+    name: app.name.trim() || "My Site",
+    short_name: app.shortName.trim() || app.name.trim() || "My Site",
+    icons: manifestIcons(base),
+    theme_color: app.themeColor,
+    background_color: app.backgroundColor,
+    display: app.display,
+    start_url: "/",
+  };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+/** Tags for the <head> of a plain HTML page. */
+export function buildHtmlSnippet(app: WebAppSettings, hasSvg: boolean): string {
+  const base = normalizeBasePath(app.basePath);
+  const lines = [`<link rel="icon" href="${escAttr(base)}${FILES.ico}" sizes="16x16 32x32 48x48">`];
+  if (hasSvg) lines.push(`<link rel="icon" href="${escAttr(base)}${FILES.svg}" type="image/svg+xml">`);
+  lines.push(
+    `<link rel="icon" href="${escAttr(base)}${FILES.png32}" type="image/png" sizes="32x32">`,
+    `<link rel="icon" href="${escAttr(base)}${FILES.png16}" type="image/png" sizes="16x16">`,
+    `<link rel="apple-touch-icon" href="${escAttr(base)}${FILES.apple}">`,
+    `<link rel="manifest" href="${escAttr(base)}${FILES.manifest}">`,
+    `<meta name="theme-color" content="${escAttr(app.themeColor)}">`,
+  );
+  return lines.join("\n");
+}
+
+/** Where each file goes in a Next.js project that uses the app/ directory. */
+export function nextFileMap(hasSvg: boolean): { from: string; to: string; note: string }[] {
+  return [
+    { from: FILES.ico, to: "app/favicon.ico", note: "Next.js adds the <link rel=\"icon\"> tag for you" },
+    hasSvg
+      ? { from: FILES.svg, to: "app/icon.svg", note: "Vector icon for modern browsers" }
+      : { from: FILES.any192, to: "app/icon.png", note: "PNG icon for modern browsers" },
+    { from: FILES.apple, to: "app/apple-icon.png", note: "iOS home screen icon" },
+    { from: FILES.any192, to: "public/icon-192.png", note: "Referenced by the manifest" },
+    { from: FILES.any512, to: "public/icon-512.png", note: "Referenced by the manifest" },
+    { from: FILES.maskable192, to: "public/icon-maskable-192.png", note: "Referenced by the manifest" },
+    { from: FILES.maskable512, to: "public/icon-maskable-512.png", note: "Referenced by the manifest" },
+  ];
+}
+
+function jsString(value: string) {
+  return JSON.stringify(value);
+}
+
+/** app/manifest.ts for a Next.js project. Icons are served from public/, so paths start at "/". */
+export function buildNextManifest(app: WebAppSettings): string {
+  const icons = manifestIcons("/")
+    .map((i) => `      { src: ${jsString(i.src)}, sizes: ${jsString(i.sizes)}, type: ${jsString(i.type)}, purpose: ${jsString(i.purpose)} },`)
+    .join("\n");
+  const name = app.name.trim() || "My Site";
+  const shortName = app.shortName.trim() || name;
+  return `import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: ${jsString(name)},
+    short_name: ${jsString(shortName)},
+    start_url: "/",
+    display: ${jsString(app.display)},
+    background_color: ${jsString(app.backgroundColor)},
+    theme_color: ${jsString(app.themeColor)},
+    icons: [
+${icons}
+    ],
+  };
+}
+`;
+}
+
+/** What to show in the "Next.js" tab: file placement plus the two code files. */
+export function buildNextSnippet(app: WebAppSettings, hasSvg: boolean): string {
+  const map = nextFileMap(hasSvg);
+  const width = Math.max(...map.map((m) => m.to.length), "app/manifest.ts".length);
+  const tree = [...map.map((m) => `// ${m.to.padEnd(width)}  ${m.note}`), `// ${"app/manifest.ts".padEnd(width)}  The file below`].join("\n");
+  return `// No <link> tags needed: Next.js reads these files and writes the tags itself.
+//
+${tree}
+
+// app/manifest.ts
+${buildNextManifest(app)}
+// app/layout.tsx (add next to your metadata export)
+import type { Viewport } from "next";
+
+export const viewport: Viewport = {
+  themeColor: ${jsString(app.themeColor)},
+};
+`;
+}

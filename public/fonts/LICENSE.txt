@@ -1,0 +1,16 @@
+The font files in this folder are Latin subsets of open-source typefaces,
+packaged by the Fontsource project (https://fontsource.org) and redistributed
+unchanged under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org):
+
+  Inter             Copyright The Inter Project Authors
+  Poppins           Copyright The Poppins Project Authors
+  Playfair Display  Copyright The Playfair Display Project Authors
+  Roboto Slab       Copyright The Roboto Slab Project Authors
+  JetBrains Mono    Copyright The JetBrains Mono Project Authors
+  Bebas Neue        Copyright The Bebas Neue Project Authors
+  Pacifico          Copyright The Pacifico Project Authors
+
+The fonts may be used, studied, modified and redistributed freely as long as
+they are not sold by themselves. They are used here only to draw letters as
+outlines inside generated icons.
