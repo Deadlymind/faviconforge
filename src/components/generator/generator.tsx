@@ -56,7 +56,7 @@ function Workspace() {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[23.5rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[23.5rem_minmax(0,1fr)]">
         <aside aria-label="Icon design" className="lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:rounded-xl">
           <Controls gen={gen} />
         </aside>
@@ -114,7 +114,7 @@ function WorkspaceSkeleton({ aside = true }: { aside?: boolean }) {
       <p className="mt-2 mb-6 text-muted-foreground" role="status">
         Loading the generator…
       </p>
-      <div className="grid items-start gap-6 lg:grid-cols-[23.5rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[23.5rem_minmax(0,1fr)]">
         <div className="h-[32rem] animate-pulse rounded-xl border bg-muted/50" aria-hidden="true" />
         {panel}
       </div>

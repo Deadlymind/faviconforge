@@ -159,7 +159,7 @@ export function PackagePanel({ gen, downloads }: { gen: Generator; downloads: Re
       </div>
 
       {pkg ? (
-        <div className="overflow-x-auto border-t border-border/70">
+        <div className="relative overflow-x-auto border-t border-border/70">
           <table className="w-full min-w-[34rem] text-sm">
             <caption className="sr-only">Generated files</caption>
             <thead className="text-left text-[13px] text-muted-foreground">
