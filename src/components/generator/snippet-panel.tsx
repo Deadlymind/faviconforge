@@ -42,10 +42,10 @@ export function SnippetPanel({ gen, renders }: { gen: Generator; renders: Render
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5">
       <Tabs defaultValue="html">
-        <TabsList>
-          <TabsTrigger value="html" className="px-3">HTML</TabsTrigger>
-          <TabsTrigger value="next" className="px-3">Next.js app/</TabsTrigger>
-          <TabsTrigger value="manifest" className="px-3">site.webmanifest</TabsTrigger>
+        <TabsList className="max-w-full">
+          <TabsTrigger value="html" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">HTML</TabsTrigger>
+          <TabsTrigger value="next" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">Next.js app/</TabsTrigger>
+          <TabsTrigger value="manifest" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">site.webmanifest</TabsTrigger>
         </TabsList>
         <TabsContent value="html" className="space-y-3 pt-3">
           <p className="text-sm text-muted-foreground">
