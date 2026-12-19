@@ -28,9 +28,10 @@ function loadElement(url: string): Promise<HTMLImageElement> {
 
 function parseLength(value: string | null): number | null {
   if (!value) return null;
-  const match = /^\s*([0-9]*\.?[0-9]+)(px)?\s*$/.exec(value);
+  const match = /^\s*([0-9]*\.?[0-9]+)(px|pt|pc|mm|cm|in)?\s*$/.exec(value);
   if (!match) return null;
-  const number = Number(match[1]);
+  const perUnit: Record<string, number> = { px: 1, pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 };
+  const number = Number(match[1]) * (perUnit[match[2] ?? "px"] ?? 1);
   return number > 0 ? number : null;
 }
 

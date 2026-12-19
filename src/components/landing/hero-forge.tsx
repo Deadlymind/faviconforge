@@ -21,7 +21,7 @@ const PALETTES = [
 ];
 
 function isEmoji(value: string) {
-  return /\p{Extended_Pictographic}/u.test(firstGrapheme(value));
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(firstGrapheme(value));
 }
 
 function designFor(value: string, palette: (typeof PALETTES)[number]): IconDesign {
@@ -29,7 +29,7 @@ function designFor(value: string, palette: (typeof PALETTES)[number]): IconDesig
   return {
     ...defaultDesign,
     source: emoji ? "emoji" : "text",
-    text: emoji ? defaultDesign.text : value.trim().slice(0, 3) || "F",
+    text: emoji ? defaultDesign.text : Array.from(value.trim()).slice(0, 3).join("") || "F",
     emoji: emoji ? firstGrapheme(value) : defaultDesign.emoji,
     bgMode: palette.from === palette.to ? "solid" : "gradient",
     bgColor: palette.from,
@@ -63,8 +63,9 @@ export function HeroForge() {
   }, [value, palette]);
 
   const emoji = isEmoji(value);
-  const query = new URLSearchParams(emoji ? { emoji: firstGrapheme(value) } : { text: value.trim().slice(0, 3) || "F" });
+  const query = new URLSearchParams(emoji ? { emoji: firstGrapheme(value) } : { text: Array.from(value.trim()).slice(0, 3).join("") || "F" });
   query.set("bg", palette.from.slice(1));
+  query.set("ink", palette.ink.slice(1));
   if (palette.from !== palette.to) query.set("bg2", palette.to.slice(1));
 
   return (

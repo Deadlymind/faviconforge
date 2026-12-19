@@ -101,9 +101,9 @@ export function resolveLayout(design: IconDesign, variant: Variant): Layout {
   }
 
   if (variant === "maskable") {
-    // Keep the content inside the safe zone: a square whose side is 60% of the
-    // icon has its corners just inside the 80% circle.
-    layout.box = Math.min(layout.box * 0.8, 0.6);
+    // Keep the content inside the safe zone: a square whose side is 56.5% of the
+    // icon has its corners just inside the 80% circle (0.565 × √2 ÷ 2 = 0.3995).
+    layout.box = Math.min(layout.box * 0.8, 0.565);
     layout.cx = 0.5 + (design.offsetX / 100) * 0.8;
     layout.cy = 0.5 + (design.offsetY / 100) * 0.8;
   }

@@ -65,8 +65,10 @@ function ImageSource({ gen }: { gen: Generator }) {
     if (file) void chooseImage(file);
   };
 
+  // The whole block takes a dropped file, also when an image is already loaded: without this the
+  // browser would open the dropped file in the tab and the work would be gone.
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
       <input
         ref={inputRef}
         type="file"
@@ -106,7 +108,6 @@ function ImageSource({ gen }: { gen: Generator }) {
             setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
           className={cn(
             "flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
             dragging ? "border-brand bg-brand-soft/60" : "border-input",

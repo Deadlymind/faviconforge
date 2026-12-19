@@ -50,7 +50,7 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
-/** Saved design, overridden by ?text=, ?emoji= and ?bg= from the landing page. */
+/** Saved design, overridden by ?text=, ?emoji=, ?bg= and ?ink= from the landing page. */
 function initialDesign(params: { get(name: string): string | null }): IconDesign {
   const stored = readJson(DESIGN_KEY) as Partial<IconDesign> | null;
   let design: IconDesign = {
@@ -65,7 +65,10 @@ function initialDesign(params: { get(name: string): string | null }): IconDesign
   const emoji = params.get("emoji");
   const bg = normalizeHex(params.get("bg") ?? "");
   const bg2 = normalizeHex(params.get("bg2") ?? "");
-  if (text) design = { ...design, source: "text", text: text.slice(0, 6) };
+  const ink = normalizeHex(params.get("ink") ?? "");
+  // Array.from keeps emoji and other two-unit characters whole.
+  if (text) design = { ...design, source: "text", text: Array.from(text).slice(0, 6).join("") };
+  if (ink) design = { ...design, textColor: ink };
   if (emoji) design = { ...design, source: "emoji", emoji: emoji.slice(0, 16) };
   if (bg && bg2) design = { ...design, bgMode: "gradient", bgColor: bg, bgColor2: bg2 };
   else if (bg) design = { ...design, bgMode: "solid", bgColor: bg };
@@ -102,6 +105,12 @@ export function useGenerator(params: { get(name: string): string | null }) {
   const [renders, setRenders] = useState<RenderState | null>(null);
   const [built, setBuilt] = useState<BuiltPackage | null>(null);
   const fontWarned = useRef(false);
+
+  // The landing page's ?text=…&bg=… seeds the design once. Drop the query afterwards, or a reload
+  // (or a bookmark of this address) would put those values back over the user's own edits.
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, []);
   const imageRef = useRef<ImageAsset | null>(null);
 
   const update = useCallback((patch: Partial<IconDesign>) => setDesign((d) => ({ ...d, ...patch })), []);

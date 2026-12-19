@@ -56,7 +56,11 @@ export function ColorField({
           spellCheck={false}
           autoComplete="off"
           maxLength={7}
-          onBlur={(e) => commit(e.target.value)}
+          onBlur={(e) => {
+            commit(e.target.value);
+            // An unfinished value such as #12345 changes nothing, so show the colour that is in use.
+            if (!normalizeHex(e.target.value)) e.target.value = value;
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit(e.currentTarget.value);
           }}
