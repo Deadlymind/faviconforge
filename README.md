@@ -1,5 +1,7 @@
 # FaviconForge
 
+**Live site: [faviconforge.deadlymind.com](https://faviconforge.deadlymind.com)**
+
 A free favicon and app icon generator that runs entirely in the browser. There is no backend, database, authentication or paid API: images are read, drawn, encoded and zipped on the user's device.
 
 ## Features
