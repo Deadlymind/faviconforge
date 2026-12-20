@@ -72,7 +72,7 @@ export function SiteSettings({ gen, renders }: { gen: Generator; renders: Render
           <Label htmlFor={`${id}-short`} className="text-[13px] text-muted-foreground">
             Short name (under the home screen icon)
           </Label>
-          <Input id={`${id}-short`} value={app.shortName} maxLength={30} onChange={(e) => updateApp({ shortName: e.target.value })} />
+          <Input id={`${id}-short`} value={app.shortName} maxLength={30} placeholder={app.name.trim() || "My Site"} onChange={(e) => updateApp({ shortName: e.target.value })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-path`} className="text-[13px] text-muted-foreground">

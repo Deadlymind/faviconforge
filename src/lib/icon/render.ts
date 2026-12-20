@@ -156,13 +156,16 @@ export function makeEmojiSprite(emoji: string): EmojiSprite | null {
   if (emoji) {
     const dim = 448;
     const fontSize = 256;
+    // Drawn on the alphabetic baseline, as the <text> of favicon.svg is: "middle" here and "central" there are
+    // not the same line for an emoji font, and the SVG icon sat about 8% too low.
+    const anchorY = Math.round(dim * 0.7);
     const canvas = createCanvas(dim);
     const ctx = context(canvas, true);
     ctx.font = `${fontSize}px ${EMOJI_FONT_STACK}`;
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#000000";
-    ctx.fillText(emoji, dim / 2, dim / 2);
+    ctx.fillText(emoji, dim / 2, anchorY);
     const { data } = ctx.getImageData(0, 0, dim, dim);
     let minX = dim;
     let minY = dim;
@@ -188,7 +191,7 @@ export function makeEmojiSprite(emoji: string): EmojiSprite | null {
         h: maxY - minY + 1,
         fontSize,
         anchorX: dim / 2,
-        anchorY: dim / 2,
+        anchorY,
       };
     }
   }

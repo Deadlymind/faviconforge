@@ -84,7 +84,7 @@ export function buildSvg(design: IconDesign, layout: Layout, assets: RenderAsset
     const inkCy = sprite.y + sprite.h / 2;
     const x = layout.cx * SIZE - (inkCx - sprite.anchorX) * k;
     const y = layout.cy * SIZE - (inkCy - sprite.anchorY) * k;
-    content = `<text x="${n(x)}" y="${n(y)}" text-anchor="middle" dominant-baseline="central" font-family="${esc(EMOJI_FONT_STACK)}" font-size="${n(sprite.fontSize * k)}">${esc(sprite.emoji)}</text>`;
+    content = `<text x="${n(x)}" y="${n(y)}" text-anchor="middle" font-family="${esc(EMOJI_FONT_STACK)}" font-size="${n(sprite.fontSize * k)}">${esc(sprite.emoji)}</text>`;
   } else {
     const image = assets.image;
     if (!image || !image.isSvg || !image.svgText) return null;

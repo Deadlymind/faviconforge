@@ -117,7 +117,8 @@ export const defaultDesign: IconDesign = {
 
 export const defaultWebApp: WebAppSettings = {
   name: "My Site",
-  shortName: "My Site",
+  // Empty means "same as the site name": a typed site name then reaches short_name and the preview labels.
+  shortName: "",
   themeColor: "#e5380b",
   backgroundColor: "#ffffff",
   display: "standalone",

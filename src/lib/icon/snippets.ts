@@ -46,10 +46,13 @@ export function manifestIcons(base: string): ManifestIcon[] {
 
 export function buildManifest(app: WebAppSettings): string {
   const base = normalizeBasePath(app.basePath);
+  // The manifest sits next to the icons and its paths resolve against its own address: with a relative
+  // folder such as ./icons the folder must not be repeated.
+  const iconBase = base.startsWith(".") ? "" : base;
   const manifest = {
     name: app.name.trim() || "My Site",
     short_name: app.shortName.trim() || app.name.trim() || "My Site",
-    icons: manifestIcons(base),
+    icons: manifestIcons(iconBase),
     theme_color: app.themeColor,
     background_color: app.backgroundColor,
     display: app.display,

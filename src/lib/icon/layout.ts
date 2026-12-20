@@ -51,7 +51,8 @@ function clamp(value: number, min: number, max: number) {
 
 /** How much of the tile the content may fill once padding is removed. */
 function filledBox(design: IconDesign): number {
-  if (design.bgMode === "transparent" && design.borderWidth === 0) return 1;
+  // Only a square tile can be filled to the edge: a circle or rounded shape still clips, also with no background.
+  if (design.bgMode === "transparent" && design.borderWidth === 0 && design.shape === "square") return 1;
   if (design.shape === "circle") return 0.72;
   if (design.shape === "rounded") return 0.92 - (clamp(design.radius, 0, 50) / 100) * 0.4;
   return 0.92;
@@ -104,8 +105,14 @@ export function resolveLayout(design: IconDesign, variant: Variant): Layout {
     // Keep the content inside the safe zone: a square whose side is 56.5% of the
     // icon has its corners just inside the 80% circle (0.565 × √2 ÷ 2 = 0.3995).
     layout.box = Math.min(layout.box * 0.8, 0.565);
-    layout.cx = 0.5 + (design.offsetX / 100) * 0.8;
-    layout.cy = 0.5 + (design.offsetY / 100) * 0.8;
+    // Shorten the offset so the whole box stays inside the safe circle.
+    const reach = Math.max(0, MASKABLE_SAFE_RADIUS - (layout.box * Math.SQRT2) / 2);
+    const dx = (design.offsetX / 100) * 0.8;
+    const dy = (design.offsetY / 100) * 0.8;
+    const far = Math.hypot(dx, dy);
+    const fit = far > reach ? reach / far : 1;
+    layout.cx = 0.5 + dx * fit;
+    layout.cy = 0.5 + dy * fit;
   }
 
   return layout;

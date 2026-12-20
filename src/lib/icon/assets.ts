@@ -73,6 +73,8 @@ function normaliseSvg(source: string): { text: string; width: number; height: nu
   } else {
     width = 512;
     height = 512;
+    // Without a viewBox the copy inside favicon.svg was drawn unscaled and cut off.
+    root.setAttribute("viewBox", "0 0 512 512");
   }
 
   const scale = 512 / Math.max(width!, height!);
@@ -92,7 +94,9 @@ export async function loadImageFile(file: File): Promise<ImageAsset> {
 
   if (kind === "svg") {
     const svg = normaliseSvg(await file.text());
-    const url = URL.createObjectURL(new Blob([svg.text], { type: "image/svg+xml" }));
+    // A data URL: Chromium taints the canvas for a blob-URL SVG that contains <foreignObject> (draw.io and
+    // mermaid exports), and then every render failed while the ZIP kept handing out the previous icon.
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.text)}`;
     try {
       const element = await loadElement(url);
       return { name: file.name, url, element, width: svg.width, height: svg.height, isSvg: true, svgText: svg.text, mips: [] };
