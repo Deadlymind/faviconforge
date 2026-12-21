@@ -112,7 +112,7 @@ function BrowserTab({ previews, name, dark }: { previews: PreviewSet; name: stri
       <div className="flex items-end gap-1 px-2 pt-2">
         <div className="flex h-8 w-44 max-w-[62%] items-center gap-2 rounded-t-lg px-2.5" style={{ background: c.tab }}>
           <TabIcon previews={previews} />
-          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <span translate="no" className="min-w-0 flex-1 truncate">{name}</span>
           <X className="size-3.5 shrink-0" style={{ color: c.dim }} />
         </div>
         <div className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2.5" style={{ color: c.dim }}>
@@ -136,7 +136,7 @@ function BookmarkBar({ previews, name }: { previews: PreviewSet; name: string })
     <div className="flex items-center gap-4 overflow-hidden rounded-lg border border-black/10 bg-white px-3 py-2 text-[12px] text-[#3c4043] select-none" aria-hidden="true">
       <span className="flex min-w-0 items-center gap-1.5">
         <TabIcon previews={previews} />
-        <span className="truncate">{name}</span>
+        <span translate="no" className="truncate">{name}</span>
       </span>
       {others.map((label, i) => (
         <span key={label} className="flex shrink-0 items-center gap-1.5">
@@ -156,7 +156,7 @@ function SearchResult({ previews, name }: { previews: PreviewSet; name: string }
           <IconImg src={previews.icon48} size={18} className="rounded-[3px]" />
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13px] text-[#202124]">{name}</span>
+          <span translate="no" className="block truncate text-[13px] text-[#202124]">{name}</span>
           <span className="block truncate text-[11px] text-[#4d5156]">https://example.com</span>
         </span>
       </div>

@@ -14,7 +14,7 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn("flex items-center gap-2", className)}>
+    <Link translate="no" href="/" className={cn("flex items-center gap-2", className)}>
       <LogoMark />
       <span className="font-heading text-[22px] leading-none font-extrabold tracking-wide">FaviconForge</span>
     </Link>
