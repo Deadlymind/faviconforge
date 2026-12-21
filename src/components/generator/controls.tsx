@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type DragEvent } from "react";
 import { ImageUp, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { rtl, t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,6 +58,7 @@ function ImageSource({ gen }: { gen: Generator }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const { image, imageBusy, chooseImage, removeImage } = gen;
+  const imageName = image?.isSample ? t("sample-bolt.svg") : image?.name;
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -87,11 +89,11 @@ function ImageSource({ gen }: { gen: Generator }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image.url} alt="" className="bg-checker size-12 shrink-0 rounded-md border object-contain" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium" title={image.name}>
-              {image.name}
+            <div className="truncate text-sm font-medium" translate="no" dir="auto" title={imageName}>
+              {imageName}
             </div>
-            <div className="text-xs text-muted-foreground">
-              {image.isSvg ? "SVG, vector" : `${image.width} × ${image.height} px`}
+            <div className="text-xs text-muted-foreground" translate="no">
+              {image.isSvg ? t("SVG, vector") : t("{width} × {height} px", { width: image.width, height: image.height })}
             </div>
           </div>
           <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={imageBusy}>
@@ -125,7 +127,7 @@ function ImageSource({ gen }: { gen: Generator }) {
             </button>
           </p>
           <p className="text-xs text-muted-foreground">PNG, JPEG, WebP or SVG. A square image of 512 px or more works best.</p>
-          <Button variant="outline" size="sm" className="mt-1" onClick={() => void chooseImage(sampleSvgFile())} disabled={imageBusy}>
+          <Button variant="outline" size="sm" className="mt-1" onClick={() => void chooseImage(sampleSvgFile(), true)} disabled={imageBusy}>
             Try a sample
           </Button>
         </div>
@@ -152,6 +154,8 @@ function TextSource({ gen }: { gen: Generator }) {
         </Label>
         <Input
           id={`${id}-text`}
+          dir="auto"
+          translate="no"
           value={design.text}
           maxLength={6}
           placeholder="F"
@@ -166,8 +170,8 @@ function TextSource({ gen }: { gen: Generator }) {
         <Label htmlFor={`${id}-font`} className="text-[13px] text-muted-foreground">
           Font
         </Label>
-        <Select value={font.id} onValueChange={(fontId) => update({ fontId })}>
-          <SelectTrigger id={`${id}-font`} className="w-full">
+        <Select dir={rtl() ? "rtl" : "ltr"} value={font.id} onValueChange={(fontId) => update({ fontId })}>
+          <SelectTrigger id={`${id}-font`} className="min-h-8 w-full py-1 text-start whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -207,6 +211,7 @@ function EmojiSource({ gen }: { gen: Generator }) {
         </Label>
         <Input
           id={`${id}-emoji`}
+          translate="no"
           value={design.emoji}
           maxLength={16}
           autoComplete="off"
@@ -250,8 +255,8 @@ export function Controls({ gen }: { gen: Generator }) {
           </Button>
         }
       >
-        <Tabs value={design.source} onValueChange={(source) => update({ source: source as SourceKind })}>
-          <TabsList className="w-full">
+        <Tabs dir={rtl() ? "rtl" : "ltr"} value={design.source} onValueChange={(source) => update({ source: source as SourceKind })}>
+          <TabsList className="min-h-8 w-full items-stretch group-data-horizontal/tabs:h-auto">
             <TabsTrigger value="text">Text</TabsTrigger>
             <TabsTrigger value="emoji">Emoji</TabsTrigger>
             <TabsTrigger value="image">Image</TabsTrigger>

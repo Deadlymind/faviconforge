@@ -10,7 +10,7 @@ import { ThemeToggle } from "./theme-toggle";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex min-h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Logo />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {navLinks.map((l) => (
@@ -23,10 +23,10 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5">
           <LanguageMenu />
           <ThemeToggle />
-          <Button asChild size="lg" className="hidden bg-brand px-3.5 font-semibold text-brand-foreground hover:bg-brand/85 sm:inline-flex">
+          <Button asChild size="lg" className="hidden max-w-52 bg-brand px-3.5 py-1.5 text-center font-semibold text-brand-foreground hover:bg-brand/85 sm:inline-flex">
             <Link href="/generator/">Open the generator</Link>
           </Button>
           <Sheet>
@@ -48,7 +48,7 @@ export function SiteHeader() {
                   </SheetClose>
                 ))}
                 <SheetClose asChild>
-                  <Button asChild className="mt-3 bg-brand font-semibold text-brand-foreground hover:bg-brand/85">
+                  <Button asChild className="mt-3 h-auto min-h-8 bg-brand py-1.5 text-center font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85">
                     <Link href="/generator/">Open the generator</Link>
                   </Button>
                 </SheetClose>

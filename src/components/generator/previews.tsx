@@ -2,6 +2,7 @@
 
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
+import { t } from "@/i18n";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { MASKABLE_SAFE_RADIUS } from "@/lib/icon/layout";
@@ -112,7 +113,7 @@ function BrowserTab({ previews, name, dark }: { previews: PreviewSet; name: stri
       <div className="flex items-end gap-1 px-2 pt-2">
         <div className="flex h-8 w-44 max-w-[62%] items-center gap-2 rounded-t-lg px-2.5" style={{ background: c.tab }}>
           <TabIcon previews={previews} />
-          <span translate="no" className="min-w-0 flex-1 truncate">{name}</span>
+          <span translate="no" dir="auto" className="min-w-0 flex-1 truncate">{name}</span>
           <X className="size-3.5 shrink-0" style={{ color: c.dim }} />
         </div>
         <div className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2.5" style={{ color: c.dim }}>
@@ -122,7 +123,7 @@ function BrowserTab({ previews, name, dark }: { previews: PreviewSet; name: stri
         <Plus className="mb-2 size-4 shrink-0" style={{ color: c.dim }} />
       </div>
       <div className="px-2 py-1.5" style={{ background: c.bar }}>
-        <div className="truncate rounded-full px-3 py-1" style={{ background: c.field, color: c.dim }}>
+        <div dir="ltr" translate="no" className="truncate rounded-full px-3 py-1" style={{ background: c.field, color: c.dim }}>
           example.com
         </div>
       </div>
@@ -133,15 +134,15 @@ function BrowserTab({ previews, name, dark }: { previews: PreviewSet; name: stri
 function BookmarkBar({ previews, name }: { previews: PreviewSet; name: string }) {
   const others = ["Docs", "Calendar", "News"];
   return (
-    <div className="flex items-center gap-4 overflow-hidden rounded-lg border border-black/10 bg-white px-3 py-2 text-[12px] text-[#3c4043] select-none" aria-hidden="true">
-      <span className="flex min-w-0 items-center gap-1.5">
+    <div className="flex items-center gap-4 overflow-x-auto rounded-lg border border-black/10 bg-white px-3 py-2 text-[12px] text-[#3c4043] select-none" aria-hidden="true">
+      <span className="flex min-w-0 max-w-[50%] shrink-0 items-center gap-1.5">
         <TabIcon previews={previews} />
-        <span translate="no" className="truncate">{name}</span>
+        <span translate="no" dir="auto" className="truncate">{name}</span>
       </span>
       {others.map((label, i) => (
         <span key={label} className="flex shrink-0 items-center gap-1.5">
           <span className="size-4 rounded-[4px]" style={{ background: ["#c5cad3", "#aab1bd", "#d5d9e0"][i] }} />
-          {label}
+          <span translate="no">{t(label)}</span>
         </span>
       ))}
     </div>
@@ -156,11 +157,13 @@ function SearchResult({ previews, name }: { previews: PreviewSet; name: string }
           <IconImg src={previews.icon48} size={18} className="rounded-[3px]" />
         </span>
         <span className="min-w-0 leading-tight">
-          <span translate="no" className="block truncate text-[13px] text-[#202124]">{name}</span>
-          <span className="block truncate text-[11px] text-[#4d5156]">https://example.com</span>
+          <span translate="no" dir="auto" className="block truncate text-[13px] text-[#202124]">{name}</span>
+          <span translate="no" dir="ltr" className="block truncate text-[11px] text-[#4d5156]">https://example.com</span>
         </span>
       </div>
-      <div className="mt-1.5 truncate text-[17px] text-[#1a0dab]">{name}: everything in one place</div>
+      <div translate="no" className="mt-1.5 truncate text-[17px] text-[#1a0dab]">
+        <bdi>{name}</bdi>{t(": everything in one place")}
+      </div>
       <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#4d5156]">
         This is how your icon appears next to your pages in search results, at about 18 pixels wide.
       </p>
@@ -172,7 +175,7 @@ function HomeScreenTile({ children, label }: { children: ReactNode; label: strin
   return (
     <div className="flex w-16 flex-col items-center gap-1">
       {children}
-      <span className="w-full truncate text-center text-[10px] font-medium text-white drop-shadow-sm">{label}</span>
+      <span translate="no" dir="auto" className="w-full truncate text-center text-[10px] font-medium text-white drop-shadow-sm">{label}</span>
     </div>
   );
 }
@@ -184,13 +187,13 @@ function IosHome({ previews, name }: { previews: PreviewSet; name: string }) {
       style={{ background: "linear-gradient(150deg,#31457a 0%,#5b4a8f 55%,#b56a8a 100%)" }}
       aria-hidden="true"
     >
-      <HomeScreenTile label="Notes">
+      <HomeScreenTile label={t("Notes")}>
         <span className="size-[52px] rounded-[23%] bg-white/30" />
       </HomeScreenTile>
       <HomeScreenTile label={name}>
         <IconImg src={previews.apple} size={52} className="rounded-[23%] shadow-md" />
       </HomeScreenTile>
-      <HomeScreenTile label="Maps">
+      <HomeScreenTile label={t("Maps")}>
         <span className="size-[52px] rounded-[23%] bg-white/30" />
       </HomeScreenTile>
     </div>
@@ -253,7 +256,7 @@ function AndroidLauncher({ previews, name }: { previews: PreviewSet; name: strin
 }
 
 export function ContextPreviews({ previews, name }: { previews: PreviewSet; name: string }) {
-  const siteName = name.trim() || "My Site";
+  const siteName = name.trim() || t("My Site");
   return (
     <div className="grid gap-x-5 gap-y-6 md:grid-cols-2">
       <Figure title="Browser tab, light">

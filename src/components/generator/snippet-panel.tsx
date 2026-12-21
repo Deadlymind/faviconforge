@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { rtl, t } from "@/i18n";
+import { notify } from "./notifications";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildHtmlSnippet, buildManifest, buildNextSnippet } from "@/lib/icon/snippets";
@@ -14,24 +15,28 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      toast.success(`${label} copied`);
+      notify("success", `${label} copied`);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      toast.error("Copying is blocked in this browser. Select the code and copy it by hand.");
+      notify("error", "Copying is blocked in this browser. Select the code and copy it by hand.");
     }
   };
   return (
-    <div className="relative">
+    <div className="rounded-lg border bg-muted/50">
+      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+        <span translate="no" aria-hidden="true" className="text-xs font-medium text-muted-foreground">{t(label)}</span>
+        <Button size="sm" variant="outline" className="bg-card" onClick={() => void copy()}>
+          {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
       <pre
         tabIndex={0}
-        aria-label={label}
-        className="max-h-96 overflow-auto rounded-lg border bg-muted/50 p-4 pr-24 font-mono text-[12.5px] leading-relaxed"
+        dir="ltr"
+        aria-label={t(label)}
+        className="max-h-96 overflow-auto p-4 font-mono text-[12.5px] leading-relaxed"
       >
         <code>{code}</code>
       </pre>
-      <Button size="sm" variant="outline" className="absolute top-2.5 right-2.5 bg-card" onClick={() => void copy()}>
-        {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
-      </Button>
     </div>
   );
 }
@@ -41,7 +46,7 @@ export function SnippetPanel({ gen, renders }: { gen: Generator; renders: Render
   const hasSvg = renders.svg.available && app.includeSvg;
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5">
-      <Tabs defaultValue="html">
+      <Tabs defaultValue="html" dir={rtl() ? "rtl" : "ltr"}>
         <TabsList className="max-w-full">
           <TabsTrigger value="html" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">HTML</TabsTrigger>
           <TabsTrigger value="next" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">Next.js app/</TabsTrigger>

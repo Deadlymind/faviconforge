@@ -81,7 +81,7 @@ export default function HomePage() {
               where browsers and phones put it, and warns you before a design turns to mush in a tab.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-              <Button asChild size="lg" className="h-11 bg-brand px-5 text-[15px] font-semibold text-brand-foreground hover:bg-brand/85">
+              <Button asChild size="lg" className="h-auto min-h-11 max-w-full bg-brand px-5 py-2 text-center text-[15px] font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85">
                 <Link href="/generator/">Open the generator</Link>
               </Button>
               <span className="text-sm text-muted-foreground">Free, no sign-up. Your images never leave your browser.</span>
@@ -106,7 +106,7 @@ export default function HomePage() {
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[32rem] text-sm">
               <caption className="sr-only">Files in the generated package</caption>
-              <thead className="text-left text-[13px] text-muted-foreground">
+              <thead className="text-start text-[13px] text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="px-4 py-2.5 font-medium sm:px-5">File</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">Pixels</th>
@@ -116,9 +116,9 @@ export default function HomePage() {
               <tbody>
                 {files.map((f) => (
                   <tr key={f.name} className="border-b border-border/60 last:border-b-0">
-                    <td className="px-4 py-2.5 font-mono text-[13px] whitespace-nowrap sm:px-5">{f.name}</td>
+                    <td className="px-4 py-2.5 font-mono text-[13px] whitespace-nowrap sm:px-5"><bdi dir="ltr" translate="no">{f.name}</bdi></td>
                     <td className="tabular px-3 py-2.5 whitespace-nowrap text-muted-foreground">{f.pixels}</td>
-                    <td className="px-3 py-2.5 text-muted-foreground sm:pr-5">{f.use}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground sm:pe-5">{f.use}</td>
                   </tr>
                 ))}
               </tbody>
@@ -202,7 +202,7 @@ export default function HomePage() {
           <h2 className="max-w-2xl font-heading text-5xl leading-[0.95] font-extrabold tracking-wide">
             Your tab deserves better than a grey globe.
           </h2>
-          <Button asChild size="lg" className="h-11 shrink-0 bg-brand px-5 text-[15px] font-semibold text-brand-foreground hover:bg-brand/85">
+          <Button asChild size="lg" className="h-auto min-h-11 max-w-full shrink-0 bg-brand px-5 py-2 text-center text-[15px] font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85">
             <Link href="/generator/">Make your favicon</Link>
           </Button>
         </div>

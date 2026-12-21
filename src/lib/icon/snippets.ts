@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { WebAppSettings } from "./types";
 
 export const FILES = {
@@ -46,12 +47,13 @@ export function manifestIcons(base: string): ManifestIcon[] {
 
 export function buildManifest(app: WebAppSettings): string {
   const base = normalizeBasePath(app.basePath);
+  const name = app.name.trim() || t("My Site");
   // The manifest sits next to the icons and its paths resolve against its own address: with a relative
   // folder such as ./icons the folder must not be repeated.
   const iconBase = base.startsWith(".") ? "" : base;
   const manifest = {
-    name: app.name.trim() || "My Site",
-    short_name: app.shortName.trim() || app.name.trim() || "My Site",
+    name,
+    short_name: app.shortName.trim() || name,
     icons: manifestIcons(iconBase),
     theme_color: app.themeColor,
     background_color: app.backgroundColor,
@@ -100,7 +102,7 @@ export function buildNextManifest(app: WebAppSettings): string {
   const icons = manifestIcons("/")
     .map((i) => `      { src: ${jsString(i.src)}, sizes: ${jsString(i.sizes)}, type: ${jsString(i.type)}, purpose: ${jsString(i.purpose)} },`)
     .join("\n");
-  const name = app.name.trim() || "My Site";
+  const name = app.name.trim() || t("My Site");
   const shortName = app.shortName.trim() || name;
   return `import type { MetadataRoute } from "next";
 
@@ -124,14 +126,17 @@ ${icons}
 export function buildNextSnippet(app: WebAppSettings, hasSvg: boolean): string {
   const map = nextFileMap(hasSvg);
   const width = Math.max(...map.map((m) => m.to.length), "app/manifest.ts".length);
-  const tree = [...map.map((m) => `// ${m.to.padEnd(width)}  ${m.note}`), `// ${"app/manifest.ts".padEnd(width)}  The file below`].join("\n");
-  return `// No <link> tags needed: Next.js reads these files and writes the tags itself.
+  const tree = [
+    ...map.map((m) => `// ${m.to.padEnd(width)}  ${t(m.note)}`),
+    `// ${"app/manifest.ts".padEnd(width)}  ${t("The file below")}`,
+  ].join("\n");
+  return `// ${t("No <link> tags needed: Next.js reads these files and writes the tags itself.")}
 //
 ${tree}
 
 // app/manifest.ts
 ${buildNextManifest(app)}
-// app/layout.tsx (add next to your metadata export)
+// app/layout.tsx (${t("add next to your metadata export")})
 import type { Viewport } from "next";
 
 export const viewport: Viewport = {

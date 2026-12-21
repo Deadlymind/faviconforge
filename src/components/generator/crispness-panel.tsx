@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { ArrowRight, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import { t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -52,7 +53,7 @@ export function CrispnessPanel({ gen, renders }: { gen: Generator; renders: Rend
           </figure>
           {compare ? (
             <>
-              <ArrowRight className="mt-12 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <ArrowRight className="mt-12 size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
               <figure className="space-y-1.5">
                 <PixelInspector src={compare} label="Simplified 16 pixel icon, magnified" className="w-28" />
                 <figcaption className="text-center text-xs text-muted-foreground">
@@ -87,9 +88,9 @@ export function CrispnessPanel({ gen, renders }: { gen: Generator; renders: Rend
                     <div className="min-w-0 flex-1 basis-56">
                       <div className="flex items-center gap-1.5 text-sm font-medium">
                         {issue.severity === "tip" ? <Info className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-                        {issue.title}
+                        <span translate="no">{t(issue.title)}</span>
                       </div>
-                      <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{issue.detail}</p>
+                      <p translate="no" className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{t(issue.detail)}</p>
                     </div>
                     {issue.fix ? (
                       <Button size="sm" variant="outline" onClick={() => applyFixes([issue.fix!])}>
@@ -101,14 +102,17 @@ export function CrispnessPanel({ gen, renders }: { gen: Generator; renders: Rend
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              The mark is {crispness.inkWidth} × {crispness.inkHeight} px of the 16 px tile, with enough contrast to stand out.
+            <p translate="no" className="text-sm text-muted-foreground">
+              {t("The mark is {width} × {height} px of the 16 px tile, with enough contrast to stand out.", {
+                width: crispness.inkWidth,
+                height: crispness.inkHeight,
+              })}
             </p>
           )}
 
           {!small.enabled && crispness.suggested.length > 1 ? (
-            <Button size="sm" className="bg-brand font-semibold text-brand-foreground hover:bg-brand/85" onClick={() => applyFixes(crispness.suggested)}>
-              Apply all {crispness.suggested.length} fixes to the small icon
+            <Button size="sm" translate="no" className="h-auto min-h-7 max-w-full bg-brand py-1 font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85" onClick={() => applyFixes(crispness.suggested)}>
+              {t(`Apply all ${crispness.suggested.length} fixes to the small icon`)}
             </Button>
           ) : null}
         </div>
@@ -128,7 +132,7 @@ export function CrispnessPanel({ gen, renders }: { gen: Generator; renders: Rend
         </div>
 
         {small.enabled ? (
-          <div className="space-y-3.5 pl-11">
+          <div className="space-y-3.5 ps-11">
             <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
               {options.map((option) => (
                 <div key={option} className="flex items-start gap-2.5">

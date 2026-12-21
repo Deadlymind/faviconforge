@@ -1,4 +1,5 @@
 import { zipSync, type Zippable } from "fflate";
+import { locale, t } from "@/i18n";
 import { encodeIco } from "./ico";
 import { resolveLayout } from "./layout";
 import { canvasImageData, canvasToPng, renderIcon, type RenderAssets } from "./render";
@@ -77,26 +78,31 @@ export async function buildPackage(design: IconDesign, assets: RenderAssets, app
 
 export type ZipLayout = "standard" | "next";
 
-const README_STANDARD = `FaviconForge icon package
-
-1. Copy every file in this folder to the root of your site (next to index.html).
-2. Paste the contents of head.html into the <head> of your pages.
-
-If you serve the icons from another folder, change the paths in head.html and
-in site.webmanifest to match.
-`;
-
-const README_NEXT = `FaviconForge icon package for Next.js (app directory)
-
-Copy the app/ and public/ folders into your project (into src/ if your app
-directory lives at src/app). Next.js detects favicon.ico, icon.* and
-apple-icon.png in app/ and writes the <link> tags itself, and serves
-app/manifest.ts as /manifest.webmanifest.
-
-To set the browser toolbar colour, add this to app/layout.tsx:
-
-  export const viewport = { themeColor: "THEME_COLOR" };
-`;
+// Resolve copy when the ZIP is requested, not at module initialization.
+function readme(layout: ZipLayout, themeColor: string): string {
+  if (layout === "standard") {
+    return [
+      t("FaviconForge icon package"),
+      "",
+      `1. ${t("Copy every file in this folder to the root of your site (next to index.html).")}`,
+      `2. ${t("Paste the contents of head.html into the <head> of your pages.")}`,
+      "",
+      t("If you serve the icons from another folder, change the paths in head.html and in site.webmanifest to match."),
+      "",
+    ].join("\n");
+  }
+  return [
+    t("FaviconForge icon package for Next.js (app directory)"),
+    "",
+    t("Copy public/ to the root of your project. Merge app/ into your existing app/ or src/app/ directory."),
+    t("Next.js detects favicon.ico, icon.* and apple-icon.png in app/ and writes the <link> tags itself, and serves app/manifest.ts as /manifest.webmanifest."),
+    "",
+    t("To set the browser toolbar colour, add this to app/layout.tsx:"),
+    "",
+    `  export const viewport = { themeColor: ${JSON.stringify(themeColor)} };`,
+    "",
+  ].join("\n");
+}
 
 /** Pack the files into a ZIP, either flat for a web root or laid out for a Next.js app/ directory. */
 export function zipPackage(pkg: IconPackage, layout: ZipLayout, app: WebAppSettings): Uint8Array {
@@ -108,7 +114,6 @@ export function zipPackage(pkg: IconPackage, layout: ZipLayout, app: WebAppSetti
 
   if (layout === "standard") {
     for (const file of pkg.files) add(file.name, file.bytes, file.mime);
-    add("README.txt", text(README_STANDARD), "text/plain");
   } else {
     const byName = new Map(pkg.files.map((f) => [f.name, f]));
     for (const { from, to } of nextFileMap(pkg.hasSvg)) {
@@ -116,8 +121,8 @@ export function zipPackage(pkg: IconPackage, layout: ZipLayout, app: WebAppSetti
       if (file) add(to, file.bytes, file.mime);
     }
     add("app/manifest.ts", text(buildNextManifest(app)), "text/plain");
-    add("README.txt", text(README_NEXT.replace("THEME_COLOR", app.themeColor)), "text/plain");
   }
+  add("README.txt", text(readme(layout, app.themeColor)), "text/plain");
   return zipSync(entries);
 }
 
@@ -134,9 +139,20 @@ export function downloadBytes(bytes: Uint8Array, filename: string, mime: string)
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const unit = bytes < 1024 ? "byte" : bytes < 1024 * 1024 ? "kilobyte" : "megabyte";
+  const value = unit === "byte" ? bytes : unit === "kilobyte" ? bytes / 1024 : bytes / 1024 / 1024;
+  const digits = unit === "megabyte" || (unit === "kilobyte" && value < 10) ? 1 : 0;
+  const language = locale();
+  if (language === "en") {
+    const suffix = { byte: "B", kilobyte: "KB", megabyte: "MB" }[unit];
+    return `${value.toFixed(digits)} ${suffix}`;
+  }
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 /* --------------------------------------------------------------- previews */

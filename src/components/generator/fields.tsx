@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { normalizeHex } from "@/lib/icon/color";
+import { rtl } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
@@ -52,6 +53,8 @@ export function ColorField({
         <Input
           key={value}
           id={`${id}-hex`}
+          dir="ltr"
+          translate="no"
           defaultValue={value}
           spellCheck={false}
           autoComplete="off"
@@ -95,7 +98,7 @@ export function SliderField({
         <Label htmlFor={id} className="text-[13px] text-muted-foreground">
           {label}
         </Label>
-        <output htmlFor={id} className="tabular text-[13px] font-medium">
+        <output dir="ltr" htmlFor={id} className="tabular text-[13px] font-medium">
           {value}
           {unit}
         </output>
@@ -133,6 +136,7 @@ export function Segmented<T extends string>({
   return (
     <ToggleGroup
       type="single"
+      dir={rtl() ? "rtl" : "ltr"}
       variant="outline"
       spacing={0}
       aria-label={label}
@@ -140,7 +144,7 @@ export function Segmented<T extends string>({
       onValueChange={(next) => {
         if (next) onChange(next as T);
       }}
-      className={cn(fit ? "w-fit" : "w-full", className)}
+      className={cn("items-stretch", fit ? "w-fit max-w-full" : "w-full", className)}
     >
       {options.map((option) => (
         <ToggleGroupItem
@@ -149,7 +153,8 @@ export function Segmented<T extends string>({
           title={option.title}
           className={cn(
             "data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground data-[state=on]:hover:text-background",
-            fit ? "px-3!" : "flex-1",
+            "h-auto min-h-8 min-w-0 py-1 text-center whitespace-normal",
+            fit ? "shrink px-3!" : "flex-1",
           )}
         >
           {option.label}

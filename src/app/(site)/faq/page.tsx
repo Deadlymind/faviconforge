@@ -32,7 +32,7 @@ export default function FaqPage() {
       <Accordion type="single" collapsible defaultValue="item-0" className="mt-10 rounded-xl border bg-card px-5">
         {faqs.map((f, i) => (
           <AccordionItem key={f.q} value={`item-${i}`}>
-            <AccordionTrigger className="text-base">{f.q}</AccordionTrigger>
+            <AccordionTrigger className="gap-3 text-start text-base">{f.q}</AccordionTrigger>
             <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground">{f.a}</AccordionContent>
           </AccordionItem>
         ))}
@@ -42,7 +42,7 @@ export default function FaqPage() {
           <div className="font-medium">The quickest answer is to try it</div>
           <div className="text-sm text-muted-foreground">Type a letter and watch the files appear.</div>
         </div>
-        <Button asChild size="lg" className="bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand/85">
+        <Button asChild size="lg" className="h-auto min-h-9 max-w-full bg-brand px-4 py-2 text-center font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85">
           <Link href="/generator/">Open the generator</Link>
         </Button>
       </div>

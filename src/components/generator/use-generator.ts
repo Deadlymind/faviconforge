@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { notify, notifyError } from "./notifications";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { analyzeCrispness, type Crispness, type SmallFix } from "@/lib/icon/analyze";
 import { loadImageFile, prepareAssets, releaseImage } from "@/lib/icon/assets";
 import { normalizeHex } from "@/lib/icon/color";
@@ -75,8 +77,17 @@ function initialDesign(params: { get(name: string): string | null }): IconDesign
   return design;
 }
 
-function initialApp(): WebAppSettings {
-  return { ...defaultWebApp, ...(readJson(APP_KEY) as Partial<WebAppSettings> | null) };
+// Store the source of the name separately. A user can deliberately type the
+// same text as the example, in any language, and keep it across visits.
+const initialSettings = { ...defaultWebApp, useDefaultName: true };
+
+function initialApp() {
+  const saved = readJson(APP_KEY) as Partial<typeof initialSettings> | null;
+  return {
+    ...defaultWebApp,
+    ...saved,
+    useDefaultName: saved?.useDefaultName ?? (saved?.name === undefined || saved.name === defaultWebApp.name),
+  };
 }
 
 export interface RenderState {
@@ -92,15 +103,22 @@ export interface RenderState {
 
 interface BuiltPackage {
   pkg: IconPackage;
+  lang: string;
   /** What the files were generated from. */
   renders: RenderState;
   app: WebAppSettings;
 }
 
 export function useGenerator(params: { get(name: string): string | null }) {
+  const lang = useLocale();
   const [design, setDesign] = useState<IconDesign>(() => initialDesign(params));
-  const [app, setApp] = useState<WebAppSettings>(initialApp);
-  const [image, setImage] = useState<ImageAsset | null>(null);
+  const [settings, setSettings] = useState(initialApp);
+  const defaultName = t("My Site");
+  const app = useMemo(() => {
+    const { useDefaultName, ...values } = settings;
+    return useDefaultName ? { ...values, name: defaultName } : values;
+  }, [settings, defaultName]);
+  const [image, setImage] = useState<(ImageAsset & { isSample: boolean }) | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [renders, setRenders] = useState<RenderState | null>(null);
   const [built, setBuilt] = useState<BuiltPackage | null>(null);
@@ -109,7 +127,11 @@ export function useGenerator(params: { get(name: string): string | null }) {
   // The landing page's ?text=…&bg=… seeds the design once. Drop the query afterwards, or a reload
   // (or a bookmark of this address) would put those values back over the user's own edits.
   useEffect(() => {
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    const url = new URL(window.location.href);
+    const seeds = ["text", "emoji", "bg", "bg2", "ink"];
+    if (!seeds.some((key) => url.searchParams.has(key))) return;
+    for (const key of seeds) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", url);
   }, []);
   const imageRef = useRef<ImageAsset | null>(null);
 
@@ -118,7 +140,9 @@ export function useGenerator(params: { get(name: string): string | null }) {
     (patch: Partial<SmallVariant>) => setDesign((d) => ({ ...d, small: { ...d.small, ...patch } })),
     [],
   );
-  const updateApp = useCallback((patch: Partial<WebAppSettings>) => setApp((a) => ({ ...a, ...patch })), []);
+  const updateApp = useCallback((patch: Partial<WebAppSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch, useDefaultName: prev.useDefaultName && patch.name === undefined }));
+  }, []);
 
   const applyFixes = useCallback((fixes: SmallFix[]) => {
     setDesign((d) => {
@@ -130,19 +154,19 @@ export function useGenerator(params: { get(name: string): string | null }) {
 
   const reset = useCallback(() => {
     setDesign(defaultDesign);
-    setApp(defaultWebApp);
+    setSettings(initialSettings);
   }, []);
 
-  const chooseImage = useCallback(async (file: File) => {
+  const chooseImage = useCallback(async (file: File, isSample = false) => {
     setImageBusy(true);
     try {
       const asset = await loadImageFile(file);
       releaseImage(imageRef.current);
       imageRef.current = asset;
-      setImage(asset);
+      setImage({ ...asset, isSample });
       setDesign((d) => ({ ...d, source: "image" }));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The image could not be opened.");
+      notifyError(error, "The image could not be opened.");
     } finally {
       setImageBusy(false);
     }
@@ -157,7 +181,7 @@ export function useGenerator(params: { get(name: string): string | null }) {
   useEffect(() => () => releaseImage(imageRef.current), []);
 
   useEffect(() => writeJson(DESIGN_KEY, design), [design]);
-  useEffect(() => writeJson(APP_KEY, app), [app]);
+  useEffect(() => writeJson(APP_KEY, settings), [settings]);
 
   // Live previews: redraw on the next frame after every change.
   useEffect(() => {
@@ -168,7 +192,7 @@ export function useGenerator(params: { get(name: string): string | null }) {
           if (cancelled) return;
           if (assets.fontFailed && !fontWarned.current) {
             fontWarned.current = true;
-            toast.warning("The font could not be loaded, so your system font is used instead. Check your connection and reload.");
+            notify("warning", "The font could not be loaded, so your system font is used instead. Check your connection and reload.");
           }
           const crispness = analyzeCrispness(design, assets);
           let proposed16: string | null = null;
@@ -188,7 +212,7 @@ export function useGenerator(params: { get(name: string): string | null }) {
           });
         })
         .catch((error: unknown) => {
-          if (!cancelled) toast.error(error instanceof Error ? error.message : "The icon could not be drawn.");
+          if (!cancelled) notifyError(error, "The icon could not be drawn.");
         });
     });
     return () => {
@@ -204,26 +228,26 @@ export function useGenerator(params: { get(name: string): string | null }) {
     const timer = window.setTimeout(() => {
       buildPackage(renders.design, renders.assets, app)
         .then((pkg) => {
-          if (!cancelled) setBuilt({ pkg, renders, app });
+          if (!cancelled) setBuilt({ pkg, renders, app, lang });
         })
         .catch((error: unknown) => {
-          if (!cancelled) toast.error(error instanceof Error ? error.message : "The files could not be generated.");
+          if (!cancelled) notifyError(error, "The files could not be generated.");
         });
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [renders, app]);
+  }, [renders, app, lang]);
 
-  const fresh = built !== null && built.renders === renders && built.app === app;
+  const fresh = built !== null && built.renders === renders && built.app === app && built.lang === lang;
 
   /** The files for the design as it is right now, generating them first if needed. */
   const getPackage = useCallback(async (): Promise<IconPackage | null> => {
     if (!renders) return null;
-    if (built && built.renders === renders && built.app === app) return built.pkg;
+    if (built && fresh) return built.pkg;
     return buildPackage(renders.design, renders.assets, app);
-  }, [built, renders, app]);
+  }, [built, fresh, renders, app]);
 
   return {
     design,

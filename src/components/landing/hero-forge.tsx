@@ -114,6 +114,8 @@ export function HeroForge() {
             </Label>
             <Input
               id={`${id}-value`}
+              translate="no"
+              dir="auto"
               value={value}
               maxLength={8}
               autoComplete="off"
@@ -154,7 +156,7 @@ export function HeroForge() {
                 ))
               : <div className="h-20" />}
           </div>
-          <Button asChild size="lg" className="mt-auto h-11 bg-brand px-5 text-[15px] font-semibold text-brand-foreground hover:bg-brand/85">
+          <Button asChild size="lg" className="mt-auto h-auto min-h-11 w-full bg-brand px-3 py-2 text-center text-[15px] font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85">
             <Link href={`/generator/?${query.toString()}`}>Finish this icon in the generator</Link>
           </Button>
         </div>

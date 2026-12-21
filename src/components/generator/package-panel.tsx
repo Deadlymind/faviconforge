@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Download, FileArchive, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { plural, rtl, t } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { downloadBytes, formatBytes, zipPackage, type FileGroup, type PackageFile, type ZipLayout } from "@/lib/icon/package";
 import type { WebAppSettings } from "@/lib/icon/types";
 import { ColorField } from "./fields";
+import { notify, notifyError } from "./notifications";
 import type { Generator, RenderState } from "./use-generator";
 
 const GROUPS: FileGroup[] = ["Browser tab", "Phone home screen", "Installed web app", "Setup"];
@@ -33,9 +34,9 @@ export function useDownloads(gen: Generator) {
       const zip = zipPackage(pkg, layout, app);
       const name = layout === "next" ? "favicons-nextjs.zip" : "favicons.zip";
       downloadBytes(zip, name, "application/zip");
-      toast.success(`Downloaded ${name}`);
+      notify("success", `Downloaded ${name}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The ZIP could not be created.");
+      notifyError(error, "The ZIP could not be created.");
     } finally {
       setBusy(null);
     }
@@ -48,7 +49,7 @@ export function useDownloads(gen: Generator) {
       if (!file) return;
       downloadBytes(file.bytes, file.name, file.mime);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The file could not be created.");
+      notifyError(error, "The file could not be created.");
     }
   };
 
@@ -66,13 +67,13 @@ export function SiteSettings({ gen, renders }: { gen: Generator; renders: Render
           <Label htmlFor={`${id}-name`} className="text-[13px] text-muted-foreground">
             Site name
           </Label>
-          <Input id={`${id}-name`} value={app.name} maxLength={60} onChange={(e) => updateApp({ name: e.target.value })} />
+          <Input id={`${id}-name`} translate="no" dir="auto" value={app.name} maxLength={60} onChange={(e) => updateApp({ name: e.target.value })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-short`} className="text-[13px] text-muted-foreground">
             Short name (under the home screen icon)
           </Label>
-          <Input id={`${id}-short`} value={app.shortName} maxLength={30} placeholder={app.name.trim() || "My Site"} onChange={(e) => updateApp({ shortName: e.target.value })} />
+          <Input id={`${id}-short`} translate="no" dir="auto" value={app.shortName} maxLength={30} placeholder={app.name.trim() || t("My Site")} onChange={(e) => updateApp({ shortName: e.target.value })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-path`} className="text-[13px] text-muted-foreground">
@@ -80,6 +81,8 @@ export function SiteSettings({ gen, renders }: { gen: Generator; renders: Render
           </Label>
           <Input
             id={`${id}-path`}
+            translate="no"
+            dir="ltr"
             value={app.basePath}
             spellCheck={false}
             autoComplete="off"
@@ -94,8 +97,8 @@ export function SiteSettings({ gen, renders }: { gen: Generator; renders: Render
           <Label htmlFor={`${id}-display`} className="text-[13px] text-muted-foreground">
             When installed, open as
           </Label>
-          <Select value={app.display} onValueChange={(display) => updateApp({ display: display as WebAppSettings["display"] })}>
-            <SelectTrigger id={`${id}-display`} className="w-full">
+          <Select dir={rtl() ? "rtl" : "ltr"} value={app.display} onValueChange={(display) => updateApp({ display: display as WebAppSettings["display"] })}>
+            <SelectTrigger id={`${id}-display`} className="min-h-8 w-full py-1 text-start whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -138,8 +141,12 @@ export function PackagePanel({ gen, downloads }: { gen: Generator; downloads: Re
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
           <div className="font-medium">
-            {pkg ? `${pkg.files.length} files, ${formatBytes(total)}` : "Generating files…"}
-            {pkg && !packageFresh ? <span className="ml-2 text-sm font-normal text-muted-foreground">updating…</span> : null}
+            {pkg ? (
+              <span translate="no">
+                {plural(pkg.files.length, "{count} file, {size}", "{count} files, {size}", { size: formatBytes(total) })}
+              </span>
+            ) : "Generating files…"}
+            {pkg && !packageFresh ? <span className="ms-2 text-sm font-normal text-muted-foreground">updating…</span> : null}
           </div>
           <p className="text-[13px] text-muted-foreground">Download everything, or any single file from the list.</p>
         </div>
@@ -162,12 +169,12 @@ export function PackagePanel({ gen, downloads }: { gen: Generator; downloads: Re
         <div className="relative overflow-x-auto border-t border-border/70">
           <table className="w-full min-w-[34rem] text-sm">
             <caption className="sr-only">Generated files</caption>
-            <thead className="text-left text-[13px] text-muted-foreground">
+            <thead className="text-start text-[13px] text-muted-foreground">
               <tr className="border-b border-border/70">
                 <th scope="col" className="px-4 py-2 font-medium sm:px-5">File</th>
                 <th scope="col" className="px-3 py-2 font-medium">Used for</th>
                 <th scope="col" className="px-3 py-2 font-medium">Pixels</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Size</th>
+                <th scope="col" className="px-3 py-2 text-end font-medium">Size</th>
                 <th scope="col" className="w-12 px-3 py-2"><span className="sr-only">Download</span></th>
               </tr>
             </thead>
@@ -177,18 +184,18 @@ export function PackagePanel({ gen, downloads }: { gen: Generator; downloads: Re
               return (
                 <tbody key={group}>
                   <tr className="bg-muted/50">
-                    <th scope="rowgroup" colSpan={5} className="px-4 py-1.5 text-left text-xs font-semibold tracking-wide text-muted-foreground sm:px-5">
+                    <th scope="rowgroup" colSpan={5} className="px-4 py-1.5 text-start text-xs font-semibold tracking-wide text-muted-foreground sm:px-5">
                       {group}
                     </th>
                   </tr>
                   {files.map((file) => (
                     <tr key={file.name} className="border-b border-border/50 last:border-b-0">
-                      <td className="px-4 py-2 font-mono text-[13px] sm:px-5">{file.name}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{file.purpose}</td>
-                      <td className="tabular px-3 py-2 whitespace-nowrap text-muted-foreground">{sizeLabel(file)}</td>
-                      <td className="tabular px-3 py-2 text-right whitespace-nowrap text-muted-foreground">{formatBytes(file.bytes.length)}</td>
+                      <td className="px-4 py-2 font-mono text-[13px] sm:px-5"><bdi translate="no" dir="ltr">{file.name}</bdi></td>
+                      <td translate="no" className="px-3 py-2 text-muted-foreground">{t(file.purpose)}</td>
+                      <td className="tabular px-3 py-2 whitespace-nowrap text-muted-foreground"><bdi>{sizeLabel(file)}</bdi></td>
+                      <td translate="no" className="tabular px-3 py-2 text-end whitespace-nowrap text-muted-foreground">{formatBytes(file.bytes.length)}</td>
                       <td className="px-3 py-1.5 text-right">
-                        <Button variant="ghost" size="icon-sm" aria-label={`Download ${file.name}`} onClick={() => void downloadFile(file.name)}>
+                        <Button variant="ghost" size="icon-sm" translate="no" aria-label={t(`Download ${file.name}`)} onClick={() => void downloadFile(file.name)}>
                           <Download />
                         </Button>
                       </td>

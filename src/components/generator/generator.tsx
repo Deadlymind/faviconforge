@@ -52,7 +52,7 @@ function Workspace() {
           <IconImg src={renders.previews.master} size={36} className="size-9" />
           <IconImg src={renders.previews.tab32} size={32} />
           <IconImg src={renders.previews.tab16} size={16} />
-          <span className="ml-auto text-xs text-muted-foreground">Live preview</span>
+          <span className="ms-auto text-xs text-muted-foreground">Live preview</span>
         </div>
       ) : null}
 
@@ -76,7 +76,7 @@ function Workspace() {
             <section aria-labelledby="context">
               <Heading id="context" title="In context" text="The same files, shown where browsers and phones put them." />
               <div className="rounded-xl border bg-card p-4 sm:p-5">
-                <ContextPreviews previews={renders.previews} name={gen.app.shortName || gen.app.name} />
+                <ContextPreviews previews={renders.previews} name={gen.app.shortName.trim() || gen.app.name} />
               </div>
             </section>
             <section aria-labelledby="site">
