@@ -330,6 +330,50 @@ input[type="range"]::-moz-range-thumb {
   outline-color: var(--ember-ink);
 }
 
+/* Lines with a sign in front: what is right, what is wrong, what to do. */
+.issues li,
+.checks li,
+.problems li {
+  display: flex;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.issues svg,
+.checks svg,
+.problems svg {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+/* Ready-made pairs of colours: a tile with its mark. */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatches button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent);
+}
+.swatches button::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  background: currentColor;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.swatches button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 5px;
+}
+
 /* A sheet that hangs from a button. */
 .flyout {
   position: fixed;

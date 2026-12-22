@@ -31,7 +31,7 @@ export function Places({ drawing, name }: { drawing: Drawing | null; name: strin
           <label className="places-slider">
             <span className="label">Tabs open</span>
             <input type="range" min={3} max={21} value={tabs} onChange={(event) => setTabs(event.currentTarget.valueAsNumber)} style={{ "--at": `${((tabs - 3) / 18) * 100}%` } as CSSProperties} />
-            <output className="pixel" data-value="">
+            <output className="numbers" data-value="">
               {tabs}
             </output>
           </label>

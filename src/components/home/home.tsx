@@ -38,13 +38,26 @@ function isInk(pixel: number, { ink, ground }: { ink: number; ground: number }):
   return far(ink) < far(ground);
 }
 
+/** The icon of this visit: whoever comes back from another page finds it again. */
+let lastWork: Work = emptyWork;
+
 export function Home() {
   useLocale();
   const say = useSay();
   const router = useRouter();
-  const { value: work, set, amend, undo, redo, canUndo, canRedo } = useHistory<Work>(emptyWork);
+  const { value: work, set, amend, undo, redo, canUndo, canRedo } = useHistory<Work>(() => lastWork);
   const drawing = useDrawing(work);
   const changed = work !== emptyWork;
+  useEffect(() => {
+    lastWork = work;
+  }, [work]);
+  // Whichever way somebody goes on to the generator, the icon comes along.
+  useEffect(
+    () => () => {
+      if (lastWork !== emptyWork) sendWork(lastWork, "home");
+    },
+    [],
+  );
 
   const look = useCallback((change: (design: IconDesign) => Partial<IconDesign>, label?: string) => set((now) => ({ ...now, design: { ...now.design, ...change(now.design) } }), label), [set]);
 

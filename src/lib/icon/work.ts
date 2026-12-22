@@ -106,10 +106,17 @@ const readPicture = (value: unknown): Picture | null => {
   return from.blob instanceof Blob ? { name: words(from.name, 200, "picture"), blob: from.blob, ...(from.sample === true ? { sample: true } : {}) } : null;
 };
 
-export function readWork(value: unknown): Work {
+function checked(value: unknown): Work {
   const from = record(value);
   const touches = record(from.touches);
   return { design: readDesign(from.design), app: readApp(from.app), picture: readPicture(from.picture), touches: { 16: readTouches(touches[16], 16), 32: readTouches(touches[32], 32) } };
+}
+const beginning = JSON.stringify(checked(emptyWork));
+
+/** Stored or foreign work, checked part by part. When nobody has changed anything in it, it is `emptyWork` itself. */
+export function readWork(value: unknown): Work {
+  const work = checked(value);
+  return !work.picture && JSON.stringify(work) === beginning ? emptyWork : work;
 }
 
 /* ------------------------------------------------------------ design file */

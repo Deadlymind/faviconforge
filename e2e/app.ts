@@ -44,7 +44,7 @@ export async function drawLine(page: Page, size: number, from: readonly [number,
 export async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
   await settle(page);
-  await page.waitForSelector("canvas");
+  await page.waitForSelector("main canvas", { state: "attached" });
 }
 
 export async function filesIn(download: Download): Promise<Record<string, Uint8Array>> {
@@ -55,6 +55,34 @@ export async function save(page: Page, press: () => Promise<void>): Promise<Down
   const waiting = page.waitForEvent("download");
   await press();
   return waiting;
+}
+
+/** The pixels of a picture as the browser reads them: RGBA, row by row. */
+export const pixelsIn = (page: Page, bytes: Uint8Array, type = "image/png"): Promise<number[]> =>
+  page.evaluate(
+    async ([data, kind]) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data as number[])], { type: kind as string }));
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      ctx?.drawImage(bitmap, 0, 0);
+      return Array.from(ctx?.getImageData(0, 0, canvas.width, canvas.height).data ?? []);
+    },
+    [Array.from(bytes), type] as const,
+  );
+
+/** One pixel as #rrggbb, or "transparent". */
+export function hexAt(pixels: ArrayLike<number>, size: number, x: number, y: number): string {
+  const at = (y * size + x) * 4;
+  return pixels[at + 3] === 0 ? "transparent" : `#${[0, 1, 2].map((part) => pixels[at + part].toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Opens a file with the button or menu entry that asks for one. */
+export async function choose(page: Page, press: () => Promise<void>, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  const waiting = page.waitForEvent("filechooser");
+  await press();
+  await (await waiting).setFiles(file);
 }
 
 /** Width and height of a PNG, from its head. */

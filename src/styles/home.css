@@ -138,32 +138,6 @@
   align-items: end;
   gap: 22px 28px;
 }
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.swatches button {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent);
-}
-.swatches button::after {
-  content: "";
-  position: absolute;
-  inset: 25%;
-  background: currentColor;
-}
-.swatches button[aria-pressed="true"] {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-.swatches button:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 5px;
-}
 
 /* On a field of ember: a window full of tabs, and a phone. */
 .places {
@@ -197,11 +171,12 @@
 }
 .places-slider input {
   grid-column: 1 / -1;
+  grid-row: 2;
 }
 .places-slider output {
-  font-weight: 620;
-  font-size: 34px;
-  line-height: 0.9;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
 }
 .places .label {
   font-size: 19px;
@@ -466,7 +441,7 @@
   }
   /* A desktop window does not get narrower on a phone: it goes on beyond the edge. */
   .places-scene {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .places-scene .window {
     width: 820px;

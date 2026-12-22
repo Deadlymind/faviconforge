@@ -103,7 +103,7 @@ function Thumb({ blob }: { blob: Blob }) {
 }
 
 function Image() {
-  const { work, history, drawing, pick, takeSample } = useDesk();
+  const { work, drawing, pick, takeSample, dropPicture } = useDesk();
   const { picture } = work;
   const image = drawing?.assets.image ?? null;
   const error = drawing?.assets.pictureError ?? null;
@@ -144,7 +144,7 @@ function Image() {
           <RefreshCw size={16} aria-hidden="true" />
           Replace
         </button>
-        <button type="button" className="btn small" onClick={() => history.set((now) => ({ ...now, picture: null }))}>
+        <button type="button" className="btn small" onClick={dropPicture}>
           <Trash2 size={16} aria-hidden="true" />
           Remove image
         </button>

@@ -1,13 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useHistory, useIntake } from "@/kit";
 import { sendFiles } from "@/lib/handover";
 import { useDense, useSay } from "@/lib/hooks";
 import { kindOf, pictureTypes, samplePicture } from "@/lib/icon/assets";
 import { bringPicture } from "@/lib/icon/bring";
-import { countTouched, untouched } from "@/lib/icon/pixels";
+import { countTouched } from "@/lib/icon/pixels";
 import { makeSheet } from "@/lib/icon/sheet";
 import { darkened, type IconDesign, type Picture, type Work } from "@/lib/icon/types";
 import { emptyWork, unpackWork } from "@/lib/icon/work";
@@ -26,6 +26,7 @@ import { forgetOld, useOpening } from "./use-opening";
 
 /** Whether both designs show the same mark. Colours, size and place do not count. */
 const sameMark = (a: IconDesign, b: IconDesign): boolean => a.source === b.source && (a.source === "emoji" ? a.emoji === b.emoji : a.source === "image" || (a.text === b.text && a.fontId === b.fontId && a.fontWeight === b.fontWeight));
+const none = emptyWork.touches;
 const paintedIn = ({ touches }: Work): number => countTouched(touches[16]) + countTouched(touches[32]);
 
 export function Desk() {
@@ -40,41 +41,40 @@ export function Desk() {
   const [view, show] = useState<View>("16");
   const [pane, setPane] = useState<Pane>("paint");
 
+  // Pixels painted over the old mark mean nothing on another one. They are not taken away in silence.
+  const lost = paintedIn(work);
+  const tellLost = useCallback(() => {
+    if (lost) toast(plural(lost, "Removed {count} painted pixel", "Removed {count} painted pixels"), { description: t("They belonged to the mark that was here before."), action: { label: t("Undo"), onClick: undo } });
+  }, [lost, undo]);
   const change = useCallback<DeskValue["change"]>(
-    (next, label) =>
+    (next, label) => {
+      const changed = (design: IconDesign): IconDesign => ({ ...design, ...(typeof next === "function" ? next(design) : next) });
       set((now) => {
-        const design = { ...now.design, ...(typeof next === "function" ? next(now.design) : next) };
-        // Pixels painted over the old mark mean nothing on another one.
-        const touches = paintedIn(now) && !sameMark(now.design, design) ? { 16: untouched, 32: untouched } : now.touches;
-        return { ...now, design, touches };
-      }, label),
-    [set],
+        const design = changed(now.design);
+        return { ...now, design, touches: sameMark(now.design, design) ? now.touches : none };
+      }, label);
+      if (!sameMark(work.design, changed(work.design))) tellLost();
+    },
+    [work.design, set, tellLost],
   );
   const changeApp = useCallback<DeskValue["changeApp"]>((next, label) => set((now) => ({ ...now, app: { ...now.app, ...next } }), label), [set]);
-
-  // Painted pixels that go with their mark are not taken away in silence.
-  const before = useRef(work);
-  useEffect(() => {
-    const [old, now] = [before.current, work];
-    before.current = work;
-    const lost = paintedIn(old);
-    if (lost && !paintedIn(now) && now.design !== old.design && !sameMark(old.design, now.design)) {
-      toast(plural(lost, "Removed {count} painted pixel", "Removed {count} painted pixels"), { description: t("They belonged to the mark that was here before."), action: { label: t("Undo"), onClick: undo } });
-    }
-  }, [work, undo]);
 
   const bring = useCallback(
     async (picture: Picture) => {
       try {
-        const place = await bringPicture(picture);
-        set(place);
+        set(await bringPicture(picture));
+        tellLost();
       } catch (error) {
         toast.error(t(error instanceof Error ? error.message : "The image could not be opened."));
       }
     },
-    [set],
+    [set, tellLost],
   );
   const takeSample = useCallback(() => void bring(samplePicture()), [bring]);
+  const dropPicture = useCallback(() => {
+    set((now) => ({ ...now, picture: null, touches: none }));
+    tellLost();
+  }, [set, tellLost]);
 
   const take = async ([file]: File[]) => {
     if ((await kindOf(file)) !== "zip") {
@@ -143,7 +143,7 @@ export function Desk() {
     })),
   ]);
 
-  const desk = useMemo<DeskValue>(() => ({ work, history, drawing, night, built, view, show, change, changeApp, pick, takeSample }), [work, history, drawing, night, built, view, change, changeApp, pick, takeSample]);
+  const desk = useMemo<DeskValue>(() => ({ work, history, drawing, night, built, view, show, change, changeApp, pick, takeSample, dropPicture }), [work, history, drawing, night, built, view, change, changeApp, pick, takeSample, dropPicture]);
   return (
     <DeskContext value={desk}>
       <main id="main" tabIndex={-1} className="desk" data-pane={pane}>

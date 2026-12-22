@@ -17,7 +17,7 @@ const tools: readonly { id: Tool; title: string; does: string; keys: string }[] 
   { id: "eraser", title: "Eraser", does: "Makes pixels see-through.", keys: "e" },
   { id: "bucket", title: "Fill", does: "Fills connected pixels of one colour.", keys: "f" },
   { id: "dropper", title: "Pick a colour", does: "Takes the colour of a pixel, then paints with it.", keys: "i" },
-  { id: "restore", title: "Give back", does: "Gives painted pixels back to the design.", keys: "r" },
+  { id: "restore", title: "Restore", does: "Gives painted pixels back to the design.", keys: "r" },
 ];
 
 // The pencil is the same for both sizes, and still there after a look at another view.
@@ -139,9 +139,11 @@ export function Paint({ size }: { size: 16 | 32 }) {
         <p>
           {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : active?.does}
         </p>
-        <button type="button" className="btn small" disabled={!painted} onClick={clear}>
-          Remove them
-        </button>
+        {painted ? (
+          <button type="button" className="btn small" onClick={clear}>
+            Remove them
+          </button>
+        ) : null}
         <button type="button" className="btn small" disabled={!data} onClick={everywhere}>
           Use these pixels for every size
         </button>

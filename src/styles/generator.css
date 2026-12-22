@@ -5,7 +5,7 @@
 .desk {
   flex: none;
   display: grid;
-  grid-template: "bar bar bar" auto "design stage side" minmax(0, 1fr) / 328px minmax(0, 1fr) 360px;
+  grid-template: "bar bar bar" auto "design stage side" minmax(0, 1fr) / 312px minmax(0, 1fr) 344px;
   height: calc(100dvh - 56px);
   min-height: 600px;
   --k-toast-align: center;
@@ -29,6 +29,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   max-width: 620px;
   height: 44px;
   margin-inline: 10px;
@@ -56,6 +57,7 @@
 }
 .address input {
   flex: 1;
+  width: 100%;
   min-width: 0;
   height: 100%;
   padding: 0;
@@ -259,11 +261,6 @@
   background: none;
   cursor: pointer;
 }
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 /* The stage */
 .desk-stage {
@@ -319,19 +316,19 @@
   flex: 1;
   container-type: size;
   min-height: 0;
-  padding: 22px 28px 16px;
+  padding: 20px 20px 14px;
   overflow: hidden;
 }
 
 /* Painting */
 .paint {
   --cells: 16;
-  --cell: round(down, min(100cqw - 136px, 100cqh - 78px) / var(--cells), 1px);
+  --cell: round(down, min(100cqw - 128px, 100cqh - 60px) / var(--cells), 1px);
   display: grid;
   grid-template: "tools area inks" 1fr "foot foot foot" auto / auto auto auto;
   place-content: center;
   align-content: space-between;
-  gap: 14px 20px;
+  gap: 14px 18px;
   height: 100%;
 }
 .paint[data-size="32"] {
@@ -392,6 +389,19 @@
   border: 3px solid var(--ink);
   background: none;
   cursor: pointer;
+}
+.ink-well::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-end: 3px;
+  width: 15px;
+  height: 15px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 9px 3px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) center / 3px 9px no-repeat,
+    var(--tab);
+  pointer-events: none;
 }
 .ink-well input::-webkit-color-swatch-wrapper {
   padding: 2px;
@@ -677,20 +687,6 @@
   display: grid;
   gap: 14px;
 }
-.issues li,
-.checks li,
-.problems li {
-  display: flex;
-  gap: 10px;
-  font-size: 15px;
-  line-height: 1.4;
-}
-.issues svg,
-.checks svg,
-.problems svg {
-  flex: none;
-  margin-block-start: 2px;
-}
 .issues [data-severity="warn"] > svg,
 .checks [data-state="warn"] > svg {
   color: var(--ember-ink);
@@ -938,7 +934,7 @@
     overflow: visible;
   }
   .paint {
-    --cell: calc(min(100cqw, 560px) / var(--cells));
+    --cell: calc(min(100cqw, 720px) / var(--cells));
     grid-template: "tools" "area" "inks" "foot" / auto;
     justify-items: center;
     height: auto;

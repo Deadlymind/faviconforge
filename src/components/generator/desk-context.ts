@@ -25,6 +25,7 @@ export interface Desk {
   /** Asks for a file. */
   pick: () => void;
   takeSample: () => void;
+  dropPicture: () => void;
 }
 
 export const DeskContext = createContext<Desk | null>(null);

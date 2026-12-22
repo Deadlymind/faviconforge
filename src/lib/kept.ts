@@ -2,7 +2,7 @@
 // The work of the generator as it lies on this device: what the privacy page tells and deletes.
 import { asideOf, readKey, removeKey } from "@/kit";
 import { countTouched } from "./icon/pixels";
-import { readWork } from "./icon/work";
+import { emptyWork, readWork } from "./icon/work";
 
 /** The name of the draft, and the shape it is kept in. */
 export const draftName = "generator";
@@ -21,6 +21,7 @@ async function look(key: string): Promise<KeptWork | null> {
   const kept = await readKey<{ value?: unknown }>(key);
   if (!kept?.value) return null;
   const work = readWork(kept.value);
+  if (work === emptyWork) return null;
   return { picture: work.picture?.name ?? null, painted: countTouched(work.touches[16]) + countTouched(work.touches[32]), name: work.app.name };
 }
 

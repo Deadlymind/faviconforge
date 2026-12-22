@@ -32,23 +32,20 @@ export function forgetOld(): void {
   }
 }
 
-export function useOpening({ value: work, set, reset, undo }: History<Work>): Draft {
-  const draft = useDraft<Work>(draftName, work === emptyWork ? null : work, (value) => reset(readWork(value)), draftVersion);
+export function useOpening({ value: work, set, reset, undo, canUndo, canRedo }: History<Work>): Draft {
+  // Starting over is a change like any other: the beginning is kept then, in place of the old design.
+  const nothing = work === emptyWork && !canUndo && !canRedo;
+  const draft = useDraft<Work>(draftName, nothing ? null : work, (value) => reset(readWork(value)), draftVersion);
   const { ready, savedAt } = draft;
-  const had = useRef(false);
   const opened = useRef(false);
 
   useEffect(() => {
     if (!ready || opened.current) return;
     opened.current = true;
-    had.current = savedAt !== null;
-    if (!had.current) {
-      const old = readOld();
-      if (old) {
-        reset(old);
-        had.current = true;
-      }
-    }
+    const old = savedAt === null ? readOld() : null;
+    if (old) reset(old);
+    /** Somebody's own design lies here already. */
+    const had = (old ?? work) !== emptyWork;
     const address = new URL(location.href);
     const wanted = readAddress(address.search);
     if (wanted) {
@@ -57,13 +54,14 @@ export function useOpening({ value: work, set, reset, undo }: History<Work>): Dr
       set((now) => ({ ...now, touches: emptyWork.touches, design: { ...now.design, ...wanted } }));
     }
     void takeWork().then((brought) => {
-      if (!brought) return;
+      // The icon of the home page was here before: what has become of it since then is worth more.
+      if (!brought || (brought.again && had)) return;
       set((now) => ({ ...brought.work, app: now.app }));
-      const back = had.current ? { action: { label: t("Undo"), onClick: undo } } : {};
+      const back = had ? { action: { label: t("Undo"), onClick: undo } } : {};
       if (brought.from === "inspector") toast.success(t("The old icon is the start of a new set"), { description: t("Its small pictures are kept as they are. The missing sizes are made from the largest one."), ...back });
-      else if (had.current) toast(t("Your icon from the home page is open"), { description: t("The one you had here before is one step back."), ...back });
+      else if (had) toast(t("Your icon from the home page is open"), { description: t("The one you had here before is one step back."), ...back });
     });
-  }, [ready, savedAt, reset, set, undo]);
+  }, [ready, savedAt, work, reset, set, undo]);
 
   // Once the new draft is written, the one of the old version has done its duty.
   useEffect(() => {
