@@ -1,18 +1,25 @@
 import type { Font } from "opentype.js";
-import { heaviestWeight, loadFont, resolveWeight } from "./fonts";
-import { firstGrapheme } from "./layout";
-import { buildMips, makeEmojiSprite, type RenderAssets } from "./render";
-import type { IconDesign, ImageAsset } from "./types";
+import { fontKey, heaviestWeight, loadFont, resolveWeight } from "./fonts";
+import { largestOf } from "./ico";
+import { firstGrapheme } from "./letters";
+import { buildMips, createCanvas, context, makeEmojiSprite, markFont, type RenderAssets } from "./render";
+import type { IconLook, ImageAsset, Picture } from "./types";
 
-export const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg";
-export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+export const pictureTypes = ".svg,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.ico,image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,image/x-icon,image/vnd.microsoft.icon";
+export const maxPictureBytes = 25 * 1024 * 1024;
 
-const RASTER_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+export type FileKind = "svg" | "ico" | "raster" | "zip";
 
-function kindOf(file: File): "svg" | "raster" | null {
-  const name = file.name.toLowerCase();
-  if (file.type === "image/svg+xml" || name.endsWith(".svg")) return "svg";
-  if (RASTER_TYPES.has(file.type) || /\.(png|jpe?g|webp)$/.test(name)) return "raster";
+/** Goes by the first bytes: a name can say anything. */
+export async function kindOf(file: Blob & { name?: string }): Promise<FileKind | null> {
+  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  const starts = (...bytes: number[]) => bytes.every((byte, index) => head[index] === byte);
+  if (starts(0x50, 0x4b, 3, 4) || starts(0x50, 0x4b, 5, 6)) return "zip";
+  if (starts(0, 0, 1, 0) || starts(0, 0, 2, 0)) return "ico";
+  if (starts(0x89, 0x50, 0x4e, 0x47) || starts(0xff, 0xd8) || starts(0x47, 0x49, 0x46) || starts(0x42, 0x4d)) return "raster";
+  const text = new TextDecoder("latin1").decode(head);
+  if (/^RIFF[\s\S]{4}WEBP/.test(text) || /^[\s\S]{4}ftypavi[fs]/.test(text)) return "raster";
+  if (/\.svg$/i.test(file.name ?? "") || file.type === "image/svg+xml" || /^\W*<(\?xml|svg|!doctype svg|!--)/i.test(text)) return "svg";
   return null;
 }
 
@@ -35,27 +42,32 @@ function parseLength(value: string | null): number | null {
   return number > 0 ? number : null;
 }
 
+const elsewhere = /^\s*(https?:)?\/\//i;
+
 /**
  * Parse an uploaded SVG, strip anything executable, and give the root explicit
  * pixel dimensions so every browser can rasterise it on a canvas.
  */
-function normaliseSvg(source: string): { text: string; width: number; height: number } {
+export function normaliseSvg(source: string): { text: string; width: number; height: number; outside: boolean; liveText: boolean } {
   const doc = new DOMParser().parseFromString(source, "image/svg+xml");
   const root = doc.documentElement;
   if (!root || root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
     throw new Error("This SVG file could not be read. Check that it is a valid SVG.");
   }
 
-  doc.querySelectorAll("script").forEach((node) => node.remove());
-  doc.querySelectorAll("*").forEach((node) => {
+  for (const node of doc.querySelectorAll("script")) node.remove();
+  let outside = false;
+  for (const node of doc.querySelectorAll("*")) {
     for (const attr of Array.from(node.attributes)) {
       const name = attr.name.toLowerCase();
       if (name.startsWith("on")) node.removeAttribute(attr.name);
-      else if ((name === "href" || name === "xlink:href") && /^\s*javascript:/i.test(attr.value)) {
-        node.removeAttribute(attr.name);
+      else if (name === "href" || name === "xlink:href") {
+        if (/^\s*javascript:/i.test(attr.value)) node.removeAttribute(attr.name);
+        else if (elsewhere.test(attr.value) && node.localName !== "a") outside = true;
       }
     }
-  });
+    if (node.localName === "style" && /@import|url\(\s*["']?\s*(https?:)?\/\//i.test(node.textContent ?? "")) outside = true;
+  }
 
   let width = parseLength(root.getAttribute("width"));
   let height = parseLength(root.getAttribute("height"));
@@ -63,9 +75,7 @@ function normaliseSvg(source: string): { text: string; width: number; height: nu
     .trim()
     .split(/[\s,]+/)
     .map(Number);
-  const hasViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite) && viewBox[2] > 0 && viewBox[3] > 0;
-
-  if (hasViewBox) {
+  if (viewBox.length === 4 && viewBox.every(Number.isFinite) && viewBox[2] > 0 && viewBox[3] > 0) {
     width = viewBox[2];
     height = viewBox[3];
   } else if (width && height) {
@@ -77,83 +87,116 @@ function normaliseSvg(source: string): { text: string; width: number; height: nu
     root.setAttribute("viewBox", "0 0 512 512");
   }
 
-  const scale = 512 / Math.max(width!, height!);
-  const w = Math.max(1, Math.round(width! * scale * 100) / 100);
-  const h = Math.max(1, Math.round(height! * scale * 100) / 100);
+  const scale = 512 / Math.max(width, height);
+  const w = Math.max(1, Math.round(width * scale * 100) / 100);
+  const h = Math.max(1, Math.round(height * scale * 100) / 100);
   root.setAttribute("width", String(w));
   root.setAttribute("height", String(h));
   if (!root.getAttribute("xmlns")) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
-  return { text: new XMLSerializer().serializeToString(root), width: w, height: h };
+  return { text: new XMLSerializer().serializeToString(root), width: w, height: h, outside, liveText: Array.from(doc.querySelectorAll("text")).some((node) => node.textContent?.trim()) };
 }
 
-export async function loadImageFile(file: File): Promise<ImageAsset> {
-  const kind = kindOf(file);
-  if (!kind) throw new Error("Use a PNG, JPEG, WebP or SVG image.");
-  if (file.size > MAX_IMAGE_BYTES) throw new Error("That image is larger than 25 MB. Use a smaller file.");
+async function readSvg(name: string, blob: Blob): Promise<ImageAsset> {
+  const { text, width, height, outside, liveText } = normaliseSvg(await blob.text());
+  // PNG and ICO files have one look. A picture with colours of its own for dark themes is drawn in
+  // the light ones, whatever this computer is set to.
+  const light = text.replace(/\(\s*prefers-color-scheme\s*:\s*dark\s*\)/gi, "(max-width: 0)").replace(/\(\s*prefers-color-scheme\s*:\s*light\s*\)/gi, "(min-width: 0)");
+  // A data URL: Chromium taints the canvas for a blob-URL SVG that contains <foreignObject> (draw.io and
+  // mermaid exports), and then nothing can be read back.
+  const element = await loadElement(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(light)}`);
+  return { name, element, width, height, isSvg: true, svgText: text, outside, liveText, mips: [] };
+}
 
-  if (kind === "svg") {
-    const svg = normaliseSvg(await file.text());
-    // A data URL: Chromium taints the canvas for a blob-URL SVG that contains <foreignObject> (draw.io and
-    // mermaid exports), and then every render failed while the ZIP kept handing out the previous icon.
-    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.text)}`;
-    try {
-      const element = await loadElement(url);
-      return { name: file.name, url, element, width: svg.width, height: svg.height, isSvg: true, svgText: svg.text, mips: [] };
-    } catch (error) {
-      URL.revokeObjectURL(url);
-      throw error;
-    }
-  }
-
-  const url = URL.createObjectURL(file);
+async function readRaster(name: string, blob: Blob): Promise<ImageAsset> {
+  const url = URL.createObjectURL(blob);
   try {
     const element = await loadElement(url);
-    const width = element.naturalWidth;
-    const height = element.naturalHeight;
+    const { naturalWidth: width, naturalHeight: height } = element;
     if (!width || !height) throw new Error("The image has no size. Try another file.");
-    return { name: file.name, url, element, width, height, isSvg: false, mips: buildMips(element, width, height) };
-  } catch (error) {
+    return { name, element: null, width, height, isSvg: false, mips: buildMips(element, width, height) };
+  } finally {
+    // The shrunk copies are all that is needed from here on.
     URL.revokeObjectURL(url);
-    throw error;
   }
 }
 
-export function releaseImage(asset: ImageAsset | null) {
-  if (asset) URL.revokeObjectURL(asset.url);
+/** The largest picture of an icon file. Browsers would pick one that suits them. */
+async function readIcon(name: string, blob: Blob): Promise<ImageAsset> {
+  const best = largestOf(new Uint8Array(await blob.arrayBuffer()));
+  if (!best) throw new Error("This icon file holds no picture that can be read.");
+  if (best.png) return readRaster(name, new Blob([best.png], { type: "image/png" }));
+  if (!best.pixels) throw new Error("This icon file holds no picture that can be read.");
+  const canvas = createCanvas(best.width, best.height);
+  context(canvas).putImageData(new ImageData(best.pixels, best.width, best.height), 0, 0);
+  return { name, element: null, width: best.width, height: best.height, isSvg: false, mips: buildMips(canvas, best.width, best.height) };
+}
+
+const pictures = new WeakMap<Blob, Promise<ImageAsset>>();
+
+/** Reads a picture once, however often undo brings it back. */
+export function loadPicture({ name, blob }: Picture): Promise<ImageAsset> {
+  let pending = pictures.get(blob);
+  if (!pending) {
+    pending = (async () => {
+      if (blob.size > maxPictureBytes) throw new Error("That image is larger than 25 MB. Use a smaller file.");
+      const kind = await kindOf(Object.assign(blob, { name }));
+      if (kind === "svg") return readSvg(name, blob);
+      if (kind === "ico") return readIcon(name, blob);
+      if (kind === "raster") return readRaster(name, blob);
+      throw new Error("Use a PNG, JPEG, WebP, AVIF, GIF, BMP, ICO or SVG picture.");
+    })();
+    pictures.set(blob, pending);
+    pending.catch(() => pictures.delete(blob));
+  }
+  return pending;
 }
 
 /** A small original mark used by the "Try a sample" button. */
-export function sampleSvgFile(): File {
+export function samplePicture(): Picture {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path fill="#ffffff" d="M70 6 20 70h32l-9 44 57-70H66z"/></svg>`;
-  return new File([svg], "sample-bolt.svg", { type: "image/svg+xml" });
+  return { name: "sample-bolt.svg", blob: new Blob([svg], { type: "image/svg+xml" }), sample: true };
 }
 
-/** Load everything the renderer needs for this design. */
-export async function prepareAssets(
-  design: IconDesign,
-  image: ImageAsset | null,
-): Promise<RenderAssets & { fontFailed: boolean }> {
-  const fonts = new Map<number, Font>();
+export interface LoadedAssets extends RenderAssets {
+  /** The bundled font did not arrive: the letters are drawn with the font of this device. */
+  fontFailed: boolean;
+  /** Why the picture could not be read. */
+  pictureError: string | null;
+}
+
+/** What has to be loaded before this look can be drawn. Looks with the same list share their assets. */
+export function needsOf({ design, picture }: IconLook): readonly unknown[] {
+  const { source, fontId, fontWeight, emoji, marks } = design;
+  return [source, source === "text" ? fontKey(fontId, fontWeight) : "", source === "emoji" ? firstGrapheme(emoji) : "", source === "image" ? picture?.blob : null, marks.enabled];
+}
+
+export async function prepareAssets({ design, picture }: IconLook): Promise<LoadedAssets> {
+  const fonts = new Map<string, Font>();
   let fontFailed = false;
+  let pictureError: string | null = null;
+  const load = async (fontId: string, weight: number) => {
+    try {
+      fonts.set(fontKey(fontId, weight), await loadFont(fontId, weight));
+      return true;
+    } catch {
+      // Offline or blocked: the renderer falls back to the system font.
+      return false;
+    }
+  };
   if (design.source === "text") {
     // The heaviest weight is always loaded so the simplified small design can be previewed.
-    const weights = new Set<number>([resolveWeight(design.fontId, design.fontWeight), heaviestWeight(design.fontId)]);
-    await Promise.all(
-      Array.from(weights).map(async (weight) => {
-        try {
-          fonts.set(weight, await loadFont(design.fontId, weight));
-        } catch {
-          // Offline or blocked: the renderer falls back to the system font.
-          fontFailed = true;
-        }
-      }),
-    );
+    const weights = new Set([resolveWeight(design.fontId, design.fontWeight), heaviestWeight(design.fontId)]);
+    fontFailed = !(await Promise.all([...weights].map((weight) => load(design.fontId, weight)))).every(Boolean);
   }
-  return {
-    fontFailed,
-    fonts,
-    image: design.source === "image" ? image : null,
-    emoji: design.source === "emoji" ? makeEmojiSprite(firstGrapheme(design.emoji)) : null,
-  };
+  if (design.marks.enabled && !fonts.has(markFont)) await load("inter", 900);
+  let image: ImageAsset | null = null;
+  if (design.source === "image" && picture) {
+    try {
+      image = await loadPicture(picture);
+    } catch (error) {
+      pictureError = error instanceof Error ? error.message : "The image could not be decoded. It may be damaged or in an unsupported format.";
+    }
+  }
+  return { fontFailed, pictureError, fonts, image, emoji: design.source === "emoji" ? makeEmojiSprite(firstGrapheme(design.emoji)) : null };
 }

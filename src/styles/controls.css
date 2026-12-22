@@ -1,0 +1,380 @@
+/* Buttons, fields, choices and sheets. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--notch);
+  background: var(--field);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 120ms;
+}
+.btn:hover:not(:disabled) {
+  background: var(--chrome);
+}
+.btn:active:not(:disabled) {
+  background: var(--chrome-2);
+}
+.btn:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+.btn svg {
+  flex: none;
+}
+/* The one button of a page: large letters made of pixels. */
+.btn.main {
+  min-height: 56px;
+  padding: 6px 26px 8px;
+  border: 0;
+  background: var(--ember);
+  color: var(--on-ember);
+  font-family: var(--pixel);
+  font-weight: 640;
+  font-size: 28px;
+  line-height: 1;
+}
+.btn.main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ember) 88%, var(--ink));
+}
+.btn.main:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ember) 78%, var(--ink));
+}
+.dark .btn.main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ember) 86%, #ffffff);
+}
+.btn.small {
+  min-height: 36px;
+  padding: 5px 13px;
+  font-size: 15px;
+}
+.btn.plain {
+  border-color: transparent;
+  background: transparent;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--notch);
+  background: transparent;
+  color: inherit;
+}
+.icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.icon-button:disabled {
+  color: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+
+/* Fields */
+.field {
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--notch);
+  background: var(--field);
+  font-size: 16px;
+}
+.field::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+select.field {
+  padding-inline-end: 32px;
+  appearance: none;
+  background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink));
+  background-size:
+    12px 2px,
+    8px 2px,
+    4px 2px;
+  background-position:
+    right 12px top calc(50% - 2px),
+    right 14px top 50%,
+    right 16px top calc(50% + 2px);
+  background-repeat: no-repeat;
+}
+[dir="rtl"] select.field {
+  background-position:
+    left 12px top calc(50% - 2px),
+    left 14px top 50%,
+    left 16px top calc(50% + 2px);
+}
+.label {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.hint {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stack {
+  display: grid;
+  gap: 8px;
+}
+
+/* A number and its slider. The knob is one pixel. */
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+}
+.slider .label {
+  align-self: end;
+}
+.slider .number {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  width: 74px;
+  min-height: 34px;
+  padding-inline: 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--notch);
+  background: var(--field);
+  font-size: 15px;
+}
+.slider .number:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.slider .number input {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.slider .number span {
+  padding-inline-start: 3px;
+  color: var(--muted);
+}
+.slider input[type="range"] {
+  grid-column: 1 / -1;
+}
+input[type="range"] {
+  --at: 50%;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--ink) var(--at), var(--line) var(--at));
+}
+[dir="rtl"] input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, var(--ink) var(--at), var(--line) var(--at));
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: var(--line);
+}
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  background: var(--ink);
+}
+input[type="range"]::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 0;
+  appearance: none;
+  background: var(--ember);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ember);
+}
+
+/* Two pixels: off and on. */
+.switch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.switch input {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  appearance: none;
+  background: var(--field);
+  cursor: pointer;
+}
+.switch input::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  background: var(--edge);
+  transition: inset-inline-start 120ms;
+}
+.switch input:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.switch input:checked::before {
+  inset-inline-start: calc(100% - 18px);
+  background: var(--ember);
+}
+.switch .hint {
+  grid-column: 1 / -1;
+}
+.switch input:disabled {
+  border-style: dashed;
+}
+
+/* One of several. The chosen one is the tab in front. */
+.choices {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--notch);
+  background: var(--chrome-2);
+}
+.choices label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+.choices label:hover {
+  background: color-mix(in srgb, var(--tab) 50%, transparent);
+}
+.choices label:has(:checked) {
+  background: var(--tab);
+}
+.choices label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+/* A colour: the well, and its number. */
+.colour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.colour input[type="color"] {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  background: none;
+  cursor: pointer;
+}
+.colour input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+.colour input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+.colour input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+.colour .field {
+  width: 110px;
+}
+.colour .field[aria-invalid="true"] {
+  border-color: var(--ember-ink);
+  outline-color: var(--ember-ink);
+}
+
+/* A sheet that hangs from a button. */
+.flyout {
+  position: fixed;
+  inset: auto;
+  min-width: 210px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--edge);
+  border-radius: var(--notch);
+  background: var(--tab);
+  color: var(--ink);
+  overflow: auto;
+}
+.flyout .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.flyout .choice:hover {
+  background: var(--chrome);
+}
+.flyout .choice:has(:checked),
+.flyout .choice[aria-current="page"] {
+  background: var(--chrome-2);
+  font-weight: 600;
+}
+.flyout .choice:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+@media (forced-colors: active) {
+  .choices label:has(:checked),
+  .switch input:checked::before,
+  input[type="range"]::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

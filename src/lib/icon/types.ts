@@ -1,3 +1,5 @@
+import type { Touches } from "./pixels";
+
 export type SourceKind = "image" | "text" | "emoji";
 export type BackgroundMode = "solid" | "gradient" | "transparent";
 export type ShapeKind = "square" | "rounded" | "circle";
@@ -27,16 +29,46 @@ export interface SmallVariant {
   bolder: boolean;
 }
 
+/** Colours for favicon.svg in a browser with a dark theme. */
+export interface DarkLook {
+  enabled: boolean;
+  bgMode: BackgroundMode;
+  bgColor: string;
+  bgColor2: string;
+  textColor: string;
+  /** Pictures only: paint the whole mark in `textColor`. */
+  tint: boolean;
+}
+
+export type MarkShape = "corner" | "bar" | "dot";
+
+/** A mark over the icon that tells a test site from the real one. */
+export interface SiteMark {
+  id: "staging" | "local";
+  on: boolean;
+  color: string;
+  letter: string;
+}
+
+export interface SiteMarks {
+  enabled: boolean;
+  shape: MarkShape;
+  sites: readonly SiteMark[];
+}
+
 export interface IconDesign {
   source: SourceKind;
 
   text: string;
   fontId: string;
   fontWeight: number;
-  /** Colour of the text (text source only). */
+  /** Colour of the text, and of a picture that is painted in one colour. */
   textColor: string;
 
   emoji: string;
+
+  /** Pictures only: paint the whole mark in `textColor`. */
+  tint: boolean;
 
   bgMode: BackgroundMode;
   bgColor: string;
@@ -58,25 +90,53 @@ export interface IconDesign {
   borderWidth: number;
   borderColor: string;
 
+  /** At 16 and 32 px: move and resize the mark by a fraction of a pixel until its edges fall on the pixel grid. */
+  snap: boolean;
   small: SmallVariant;
+  dark: DarkLook;
+  marks: SiteMarks;
 }
 
-/** An uploaded image, kept in memory only. */
+/** A picture somebody brought along: the file itself, so that it survives a reload. */
+export interface Picture {
+  name: string;
+  blob: Blob;
+  sample?: boolean;
+}
+
+/** Everything the drawing depends on. */
+export interface IconLook {
+  design: IconDesign;
+  picture: Picture | null;
+  /** Pixels painted by hand over the two smallest sizes. */
+  touches: { readonly 16: Touches; readonly 32: Touches };
+}
+
+/** The whole work in progress: what undo goes back through and the draft keeps. */
+export interface Work extends IconLook {
+  app: WebAppSettings;
+}
+
+/** A picture, ready to be drawn. */
 export interface ImageAsset {
   name: string;
-  /** Object or data URL the element was loaded from. */
-  url: string;
-  element: HTMLImageElement;
+  /** SVG pictures only: drawn anew at every size. */
+  element: HTMLImageElement | null;
   width: number;
   height: number;
   isSvg: boolean;
   /** Sanitised SVG markup, present only for SVG uploads. */
   svgText?: string;
+  /** True when an SVG points to pictures or fonts on other sites. No browser loads those in an icon. */
+  outside?: boolean;
+  /** True when an SVG holds text that is not turned into outlines. */
+  liveText?: boolean;
   /** Pre-shrunk copies of a raster image, largest first, each half the size of the previous. */
   mips: HTMLCanvasElement[];
 }
 
 export interface WebAppSettings {
+  /** Empty means "My Site", in the language of the visitor. */
   name: string;
   shortName: string;
   themeColor: string;
@@ -94,17 +154,19 @@ export const defaultDesign: IconDesign = {
   fontWeight: 900,
   textColor: "#ffffff",
   emoji: "🔥",
-  bgMode: "gradient",
-  bgColor: "#ff8a1f",
-  bgColor2: "#e5380b",
-  gradientAngle: 160,
+  tint: false,
+  bgMode: "solid",
+  bgColor: "#e8481c",
+  bgColor2: "#ff9a3d",
+  gradientAngle: 180,
   shape: "rounded",
   radius: 22,
-  scale: 58,
+  scale: 62,
   offsetX: 0,
   offsetY: 0,
   borderWidth: 0,
-  borderColor: "#1b2233",
+  borderColor: "#1a2130",
+  snap: true,
   small: {
     enabled: false,
     upTo: 16,
@@ -113,15 +175,37 @@ export const defaultDesign: IconDesign = {
     noBorder: false,
     bolder: false,
   },
+  dark: {
+    enabled: false,
+    bgMode: "solid",
+    bgColor: "#2b323d",
+    bgColor2: "#1d222b",
+    textColor: "#ff7a45",
+    tint: false,
+  },
+  marks: {
+    enabled: false,
+    shape: "corner",
+    sites: [
+      { id: "staging", on: true, color: "#ffc21f", letter: "S" },
+      { id: "local", on: true, color: "#2f6bff", letter: "L" },
+    ],
+  },
 };
 
 export const defaultWebApp: WebAppSettings = {
-  name: "My Site",
+  name: "",
   // Empty means "same as the site name": a typed site name then reaches short_name and the preview labels.
   shortName: "",
-  themeColor: "#e5380b",
+  themeColor: "#e8481c",
   backgroundColor: "#ffffff",
   display: "standalone",
   basePath: "/",
   includeSvg: true,
 };
+
+/** The same icon in the colours for a dark theme. */
+export function darkened(design: IconDesign): IconDesign {
+  const { bgMode, bgColor, bgColor2, textColor, tint } = design.dark;
+  return { ...design, bgMode, bgColor, bgColor2, textColor, tint: tint || design.tint };
+}

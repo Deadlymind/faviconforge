@@ -97,12 +97,14 @@ export function heaviestWeight(fontId: string): number {
   return Math.max(...getFontChoice(fontId).weights.map((w) => w.value));
 }
 
+export const fontKey = (fontId: string, weight: number): string => `${getFontChoice(fontId).id}-${resolveWeight(fontId, weight)}`;
+
 const cache = new Map<string, Promise<Font>>();
 
 export function loadFont(fontId: string, weight: number): Promise<Font> {
   const choice = getFontChoice(fontId);
   const w = resolveWeight(choice.id, weight);
-  const key = `${choice.id}-${w}`;
+  const key = fontKey(fontId, weight);
   let pending = cache.get(key);
   if (!pending) {
     pending = (async () => {

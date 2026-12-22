@@ -1,16 +1,22 @@
 import { zipSync, type Zippable } from "fflate";
-import { locale, t } from "@/i18n";
+import { t } from "@/i18n";
 import { encodeIco } from "./ico";
-import { resolveLayout } from "./layout";
-import { canvasImageData, canvasToPng, renderIcon, type RenderAssets } from "./render";
-import { FILES, buildHtmlSnippet, buildManifest, buildNextManifest, nextFileMap } from "./snippets";
+import { canvasToPng, type RenderAssets } from "./render";
+import { makeSheet, type Purpose, type Sheet } from "./sheet";
+import { FILES, buildHtmlSnippet, buildManifest, buildNextManifest, buildNextSitesSnippet, buildSitesSnippet, nextFileMap } from "./snippets";
 import { buildSvg } from "./svg";
-import type { IconDesign, Variant, WebAppSettings } from "./types";
+import { darkened, type SiteMark, type Work } from "./types";
+import { packWork } from "./work";
 
 export type FileGroup = "Browser tab" | "Phone home screen" | "Installed web app" | "Setup";
+export const fileGroups: readonly FileGroup[] = ["Browser tab", "Phone home screen", "Installed web app", "Setup"];
 
 export interface PackageFile {
   name: string;
+  /** Where it goes in the ZIP: the name, for test sites with their folder in front. */
+  path: string;
+  /** The test site this file is for. */
+  site: SiteMark["id"] | null;
   group: FileGroup;
   /** What the file is for, in a few words. */
   purpose: string;
@@ -23,63 +29,65 @@ export interface PackageFile {
 export interface IconPackage {
   files: PackageFile[];
   hasSvg: boolean;
+  /** The test sites that have a set of their own. */
+  sites: SiteMark["id"][];
   /** Markup for the <head> of a plain HTML page. */
   html: string;
 }
 
-/** Which rendition a plain favicon of the given size uses. */
-export function variantForSize(design: IconDesign, size: number): Variant {
-  return design.small.enabled && size <= design.small.upTo ? "small" : "standard";
+const text = (value: string) => new TextEncoder().encode(value);
+export const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+
+/** The icons of one set, drawn and packed. */
+async function iconFiles(sheet: Sheet, dark: Sheet | null, includeSvg: boolean): Promise<PackageFile[]> {
+  const base = (name: string, group: FileGroup, purpose: string) => ({ name, path: sheet.mark ? `${sheet.mark.id}/${name}` : name, site: sheet.mark?.id ?? null, group, purpose });
+  const png = async (name: string, purpose: Purpose, size: number, group: FileGroup, what: string): Promise<PackageFile> => ({ ...base(name, group, what), sizes: [size], mime: "image/png", bytes: await canvasToPng(sheet.canvas(purpose, size)) });
+  const svg = includeSvg ? buildSvg(sheet, dark) : null;
+  const ico = encodeIco([16, 32, 48].map((size) => ({ width: size, height: size, data: sheet.data("tab", size) })));
+  return [
+    { ...base(FILES.ico, "Browser tab", "Classic favicon, three sizes in one file"), sizes: [16, 32, 48], mime: "image/x-icon", bytes: ico },
+    ...(svg ? [{ ...base(FILES.svg, "Browser tab", "Vector favicon, sharp at any size"), sizes: [], mime: "image/svg+xml", bytes: text(svg) }] : []),
+    ...(await Promise.all([
+      png(FILES.png16, "tab", 16, "Browser tab", "Tabs and bookmarks"),
+      png(FILES.png32, "tab", 32, "Browser tab", "High-density tabs, taskbar"),
+      png(FILES.png48, "tab", 48, "Browser tab", "Search results, shortcuts"),
+      png(FILES.apple, "apple", 180, "Phone home screen", "iPhone and iPad home screen"),
+      png(FILES.any192, "app", 192, "Installed web app", "Android home screen"),
+      png(FILES.any512, "app", 512, "Installed web app", "Install prompt and splash screen"),
+      png(FILES.maskable192, "maskable", 192, "Installed web app", "Maskable, for adaptive launchers"),
+      png(FILES.maskable512, "maskable", 512, "Installed web app", "Maskable, large"),
+    ])),
+  ];
 }
 
-const text = (value: string) => new TextEncoder().encode(value);
-
-export async function buildPackage(design: IconDesign, assets: RenderAssets, app: WebAppSettings): Promise<IconPackage> {
-  const render = (size: number, variant: Variant) => renderIcon(size, resolveLayout(design, variant), design, assets);
-
-  const favicons = [16, 32, 48].map((size) => ({ size, canvas: render(size, variantForSize(design, size)) }));
-  const ico = encodeIco(
-    favicons.map(({ size, canvas }) => ({ width: size, height: size, data: canvasImageData(canvas).data })),
-  );
-
-  const [png16, png32, png48, apple, any192, any512, maskable192, maskable512] = await Promise.all([
-    ...favicons.map((f) => canvasToPng(f.canvas)),
-    canvasToPng(render(180, "apple")),
-    canvasToPng(render(192, "standard")),
-    canvasToPng(render(512, "standard")),
-    canvasToPng(render(192, "maskable")),
-    canvasToPng(render(512, "maskable")),
-  ]);
-
-  const svg = app.includeSvg ? buildSvg(design, resolveLayout(design, "standard"), assets) : null;
-  const hasSvg = svg !== null;
+export async function buildPackage(work: Work, assets: RenderAssets): Promise<IconPackage> {
+  const { design, app } = work;
+  const night = design.dark.enabled ? { ...work, design: darkened(design) } : null;
+  const marks = design.marks.enabled ? design.marks.sites.filter(({ on }) => on) : [];
+  const sets = await Promise.all([null, ...marks].map((mark) => iconFiles(makeSheet(work, assets, mark), night && makeSheet(night, assets, mark), app.includeSvg)));
+  const hasSvg = sets[0].some(({ name }) => name === FILES.svg);
+  const sites = marks.map(({ id }) => id);
   const html = buildHtmlSnippet(app, hasSvg);
-  const png = "image/png";
-
-  const files: PackageFile[] = [
-    { name: FILES.ico, group: "Browser tab", purpose: "Classic favicon, three sizes in one file", sizes: [16, 32, 48], mime: "image/x-icon", bytes: ico },
-    ...(svg
-      ? [{ name: FILES.svg, group: "Browser tab" as const, purpose: "Vector favicon, sharp at any size", sizes: [], mime: "image/svg+xml", bytes: text(svg) }]
-      : []),
-    { name: FILES.png16, group: "Browser tab", purpose: "Tabs and bookmarks", sizes: [16], mime: png, bytes: png16 },
-    { name: FILES.png32, group: "Browser tab", purpose: "High-density tabs, taskbar", sizes: [32], mime: png, bytes: png32 },
-    { name: FILES.png48, group: "Browser tab", purpose: "Search results, shortcuts", sizes: [48], mime: png, bytes: png48 },
-    { name: FILES.apple, group: "Phone home screen", purpose: "iPhone and iPad home screen", sizes: [180], mime: png, bytes: apple },
-    { name: FILES.any192, group: "Installed web app", purpose: "Android home screen", sizes: [192], mime: png, bytes: any192 },
-    { name: FILES.any512, group: "Installed web app", purpose: "Install prompt and splash screen", sizes: [512], mime: png, bytes: any512 },
-    { name: FILES.maskable192, group: "Installed web app", purpose: "Maskable, for adaptive launchers", sizes: [192], mime: png, bytes: maskable192 },
-    { name: FILES.maskable512, group: "Installed web app", purpose: "Maskable, large", sizes: [512], mime: png, bytes: maskable512 },
-    { name: FILES.manifest, group: "Setup", purpose: "Web app manifest", sizes: [], mime: "application/manifest+json", bytes: text(buildManifest(app)) },
-    { name: FILES.head, group: "Setup", purpose: "Tags to paste into <head>", sizes: [], mime: "text/html", bytes: text(`${html}\n`) },
-  ];
-
-  return { files, hasSvg, html };
+  const setup = (name: string, purpose: string, mime: string, value: string): PackageFile => ({ name, path: name, site: null, group: "Setup", purpose, sizes: [], mime, bytes: text(value) });
+  return {
+    files: [
+      ...sets[0],
+      setup(FILES.manifest, "Web app manifest", "application/manifest+json", buildManifest(app)),
+      setup(FILES.head, "Tags to paste into <head>", "text/html", `${html}\n${sites.length ? `${buildSitesSnippet(sites)}\n` : ""}`),
+      ...sets.slice(1).flat(),
+    ],
+    hasSvg,
+    sites,
+    html,
+  };
 }
 
 export type ZipLayout = "standard" | "next";
+export const zipNames: Record<ZipLayout, string> = { standard: "favicons.zip", next: "favicons-nextjs.zip" };
 
 // Resolve copy when the ZIP is requested, not at module initialization.
-function readme(layout: ZipLayout, themeColor: string): string {
+function readme(layout: ZipLayout, pkg: IconPackage, themeColor: string): string {
+  const design = t("The design folder is not needed on your site. Drop this ZIP on FaviconForge to go on with the design.");
   if (layout === "standard") {
     return [
       t("FaviconForge icon package"),
@@ -88,6 +96,9 @@ function readme(layout: ZipLayout, themeColor: string): string {
       `2. ${t("Paste the contents of head.html into the <head> of your pages.")}`,
       "",
       t("If you serve the icons from another folder, change the paths in head.html and in site.webmanifest to match."),
+      "",
+      ...(pkg.sites.length ? [t("The folders {names} hold the same icons with a mark for test sites. The script in head.html picks them by the address of the page.", { names: pkg.sites.map((id) => `${id}/`).join(", ") }), ""] : []),
+      design,
       "",
     ].join("\n");
   }
@@ -101,89 +112,34 @@ function readme(layout: ZipLayout, themeColor: string): string {
     "",
     `  export const viewport = { themeColor: ${JSON.stringify(themeColor)} };`,
     "",
+    ...(pkg.sites.length ? [t("The marked icons for test sites are in public/. This switches them on:"), "", buildNextSitesSnippet(pkg.sites, pkg.hasSvg)] : []),
+    design,
+    "",
   ].join("\n");
 }
 
+/** Where a marked icon goes in a Next.js project, by the name it has here. */
+const nextNames: Record<string, string> = { [FILES.ico]: "favicon.ico", [FILES.svg]: "icon.svg", [FILES.any192]: "icon.png", [FILES.apple]: "apple-icon.png" };
+
 /** Pack the files into a ZIP, either flat for a web root or laid out for a Next.js app/ directory. */
-export function zipPackage(pkg: IconPackage, layout: ZipLayout, app: WebAppSettings): Uint8Array {
+export async function zipPackage(pkg: IconPackage, layout: ZipLayout, work: Work): Promise<Uint8Array<ArrayBuffer>> {
   const entries: Zippable = {};
-  const add = (path: string, bytes: Uint8Array, mime: string) => {
+  const add = (path: string, bytes: Uint8Array, stored = false) => {
     // PNGs are already compressed; store them as they are.
-    entries[path] = [bytes, { level: mime === "image/png" ? 0 : 6 }];
+    entries[path] = [bytes, { level: stored ? 0 : 6 }];
   };
-
   if (layout === "standard") {
-    for (const file of pkg.files) add(file.name, file.bytes, file.mime);
+    for (const file of pkg.files) add(file.path, file.bytes, file.mime === "image/png");
   } else {
-    const byName = new Map(pkg.files.map((f) => [f.name, f]));
+    const byPath = new Map(pkg.files.map((file) => [file.path, file]));
     for (const { from, to } of nextFileMap(pkg.hasSvg)) {
-      const file = byName.get(from);
-      if (file) add(to, file.bytes, file.mime);
+      const file = byPath.get(from);
+      if (file) add(to, file.bytes, file.mime === "image/png");
     }
-    add("app/manifest.ts", text(buildNextManifest(app)), "text/plain");
+    for (const file of pkg.files) if (file.site && nextNames[file.name]) add(`public/${file.site}/${nextNames[file.name]}`, file.bytes, file.mime === "image/png");
+    add("app/manifest.ts", text(buildNextManifest(work.app)));
   }
-  add("README.txt", text(readme(layout, app.themeColor)), "text/plain");
+  for (const { path, bytes } of await packWork(work)) add(path, bytes, !path.endsWith(".json") && !path.endsWith(".svg"));
+  add("README.txt", text(readme(layout, pkg, work.app.themeColor)));
   return zipSync(entries);
-}
-
-export function downloadBytes(bytes: Uint8Array, filename: string, mime: string) {
-  const blob = new Blob([bytes as BlobPart], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-export function formatBytes(bytes: number): string {
-  const unit = bytes < 1024 ? "byte" : bytes < 1024 * 1024 ? "kilobyte" : "megabyte";
-  const value = unit === "byte" ? bytes : unit === "kilobyte" ? bytes / 1024 : bytes / 1024 / 1024;
-  const digits = unit === "megabyte" || (unit === "kilobyte" && value < 10) ? 1 : 0;
-  const language = locale();
-  if (language === "en") {
-    const suffix = { byte: "B", kilobyte: "KB", megabyte: "MB" }[unit];
-    return `${value.toFixed(digits)} ${suffix}`;
-  }
-  return new Intl.NumberFormat(language, {
-    style: "unit",
-    unit,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
-}
-
-/* --------------------------------------------------------------- previews */
-
-export interface PreviewSet {
-  /** What a browser tab shows at 1x and 2x (uses the simplified design when enabled). */
-  tab16: string;
-  tab32: string;
-  /** The 16 px icon without and with the simplified design, for comparison. */
-  plain16: string;
-  simple16: string;
-  icon48: string;
-  /** The standard design, large. */
-  master: string;
-  apple: string;
-  maskable: string;
-}
-
-export function renderPreviews(design: IconDesign, assets: RenderAssets): PreviewSet {
-  const url = (size: number, variant: Variant) =>
-    renderIcon(size, resolveLayout(design, variant), design, assets).toDataURL("image/png");
-  const plain16 = url(16, "standard");
-  const simple16 = design.small.enabled ? url(16, "small") : plain16;
-  return {
-    tab16: simple16,
-    tab32: url(32, variantForSize(design, 32)),
-    plain16,
-    simple16,
-    icon48: url(48, "standard"),
-    master: url(320, "standard"),
-    apple: url(180, "apple"),
-    maskable: url(256, "maskable"),
-  };
 }

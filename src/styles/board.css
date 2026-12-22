@@ -1,0 +1,42 @@
+/* Pixels, large enough to touch. */
+.board {
+  --cell: 32px;
+  --gap: 2px;
+  width: max-content;
+}
+.board-cells {
+  display: grid;
+  grid-template: repeat(var(--size), var(--cell)) / repeat(var(--size), var(--cell));
+  position: relative;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline-offset: 6px;
+  direction: ltr;
+}
+.board-cells i {
+  grid-row: auto;
+  margin: calc(var(--gap) / 2);
+}
+@media (hover: hover) {
+  .board-cells i:hover {
+    outline: 3px solid var(--ink);
+    outline-offset: 0;
+  }
+}
+/* A pixel you can see through is an empty hole with a corner mark. */
+.board-cells i[style*="transparent"] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.board-cursor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+  opacity: 0;
+}
+.board-cells:focus-visible .board-cursor {
+  opacity: 1;
+}

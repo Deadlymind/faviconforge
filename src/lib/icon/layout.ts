@@ -1,4 +1,5 @@
 import { heaviestWeight, resolveWeight } from "./fonts";
+import { firstGrapheme } from "./letters";
 import type { IconDesign, ShapeKind, Variant } from "./types";
 
 export type ResolvedBackground =
@@ -24,27 +25,6 @@ export interface Layout {
 /** Radius of the maskable safe zone (a centred circle), as a fraction of the icon size. */
 export const MASKABLE_SAFE_RADIUS = 0.4;
 
-export function firstGrapheme(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    for (const part of segmenter.segment(trimmed)) return part.segment;
-  }
-  return Array.from(trimmed)[0] ?? "";
-}
-
-export function countGraphemes(value: string): number {
-  const trimmed = value.trim();
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    let n = 0;
-    for (const part of segmenter.segment(trimmed)) if (part.segment.trim()) n++;
-    return n;
-  }
-  return Array.from(trimmed.replace(/\s/g, "")).length;
-}
-
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -56,6 +36,11 @@ function filledBox(design: IconDesign): number {
   if (design.shape === "circle") return 0.72;
   if (design.shape === "rounded") return 0.92 - (clamp(design.radius, 0, 50) / 100) * 0.4;
   return 0.92;
+}
+
+/** Which rendition a plain favicon of the given size uses. */
+export function variantForSize(design: IconDesign, size: number): Variant {
+  return design.small.enabled && size <= design.small.upTo ? "small" : "standard";
 }
 
 export function resolveLayout(design: IconDesign, variant: Variant): Layout {

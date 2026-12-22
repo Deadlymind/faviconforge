@@ -1,19 +1,25 @@
+// The 16 px check. It looks at the pixels that are really in the files, not at the design.
 import { contrastRatio, hexToRgb, mixRgb, type Rgb } from "./color";
 import { getFontChoice, heaviestWeight } from "./fonts";
-import { countGraphemes, resolveLayout } from "./layout";
-import { canvasImageData, renderIcon, type RenderAssets } from "./render";
-import type { IconDesign } from "./types";
+import { gradientLine, resolveLayout, type Layout } from "./layout";
+import { countGraphemes } from "./letters";
+import { unpacked, type Touches } from "./pixels";
+import { canvasImageData, renderIcon } from "./render";
+import { makeSheet, type Sheet } from "./sheet";
+import type { IconDesign, SmallVariant } from "./types";
 
-export type SmallFix = "firstLetter" | "noPadding" | "noBorder" | "bolder";
+/** A choice in the design that takes care of a problem. */
+export type Fix = "firstLetter" | "noPadding" | "noBorder" | "bolder" | "snap";
 
 export interface Issue {
-  id: string;
+  id: "empty" | "chars" | "small" | "thin" | "contrast" | "detail" | "faint" | "border" | "soft";
   /** "warn" makes the icon hard to read at 16 px; "tip" is worth knowing but not blocking. */
   severity: "warn" | "tip";
   title: string;
   detail: string;
-  /** Option of the small-size variant that addresses this issue. */
-  fix?: SmallFix;
+  /** Numbers for the placeholders in the title and the detail. */
+  values?: Record<string, string | number>;
+  fix?: Fix;
 }
 
 export interface Crispness {
@@ -21,88 +27,119 @@ export interface Crispness {
   /** True when nothing makes the 16 px icon hard to read. */
   readable: boolean;
   /** Fixes worth switching on, in order. */
-  suggested: SmallFix[];
+  suggested: Fix[];
   /** Size of the mark at 16 px, in whole pixels. */
-  inkWidth: number;
-  inkHeight: number;
+  width: number;
+  height: number;
+  /** Pixels of the mark, and how many of them are neither full nor empty. */
+  ink: number;
+  soft: number;
+  /** Contrast between the mark and what is behind it, 1 to 21. */
+  contrast: number;
 }
 
-const SMALL = 16;
-const LIGHT_TAB: Rgb = [255, 255, 255];
-const DARK_TAB: Rgb = [32, 33, 36];
+const size = 16;
+const lightTab: Rgb = [255, 255, 255];
+const darkTab: Rgb = [32, 33, 36];
+
+/** The colour of the background at the middle of a pixel. Null where the icon has none. */
+export function groundAt(layout: Layout, cell: number): Rgb | null {
+  const { bg } = layout;
+  if (bg.mode === "transparent") return null;
+  if (bg.mode === "solid") return hexToRgb(bg.color);
+  const { x1, y1, x2, y2 } = gradientLine(bg.angle, size);
+  const x = (cell % size) + 0.5;
+  const y = Math.floor(cell / size) + 0.5;
+  const along = ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2);
+  return mixRgb(hexToRgb(bg.from), hexToRgb(bg.to), Math.min(1, Math.max(0, along)));
+}
+
+/** The mark with the pixels painted by hand: one that stands out from the background belongs to it. */
+function withTouches(ink: Uint8ClampedArray, touches: Touches, layout: Layout): Uint8ClampedArray {
+  if (!touches.length) return ink;
+  const out = ink.slice();
+  touches.forEach((touch, cell) => {
+    if (touch === null) return;
+    const [r, g, b, a] = unpacked(touch);
+    const behind = groundAt(layout, cell);
+    const part = a > 127 && (!behind || contrastRatio([r, g, b], behind) >= 1.35);
+    out.set(part ? [r, g, b, 255] : [0, 0, 0, 0], cell * 4);
+  });
+  return out;
+}
+
+const share = (values: number[], at: number): number => values.sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * at))] ?? 21;
 
 /**
- * Inspect the 16 px rendition that would actually ship (the simplified one when
+ * Inspect the 16 px icon that would actually ship (the simplified one when
  * it is switched on) and report what makes it hard to read.
  */
-export function analyzeCrispness(design: IconDesign, assets: RenderAssets): Crispness {
-  const usingSmall = design.small.enabled;
-  const layout = resolveLayout(design, usingSmall ? "small" : "standard");
+export function analyzeCrispness(sheet: Sheet): Crispness {
+  const { design, touches } = sheet.look;
+  const layout = sheet.layout("tab", size);
   const issues: Issue[] = [];
-  const applied = (fix: SmallFix) => usingSmall && design.small[fix];
+  const applied = (fix: keyof SmallVariant) => design.small.enabled && Boolean(design.small[fix]);
+  const offer = (fix: "firstLetter" | "noPadding" | "noBorder" | "bolder"): Fix | undefined => (applied(fix) ? undefined : fix);
+  const painted = touches[16].some((touch) => touch !== null);
 
-  const content = canvasImageData(renderIcon(SMALL, layout, design, assets, { contentOnly: true })).data;
-  let minX = SMALL;
-  let minY = SMALL;
+  const content = withTouches(sheet.ink(16), touches[16], layout);
+  let minX = size;
+  let minY = size;
   let maxX = -1;
   let maxY = -1;
   let ink = 0;
   let solid = 0;
+  let soft = 0;
   let alphaSum = 0;
-  const pixels: Rgb[] = [];
-  for (let y = 0; y < SMALL; y++) {
-    for (let x = 0; x < SMALL; x++) {
-      const i = (y * SMALL + x) * 4;
-      const a = content[i + 3];
-      if (a <= 48) continue;
-      ink++;
-      if (a >= 200) solid++;
-      alphaSum += a;
-      if (a >= 128) pixels.push([content[i], content[i + 1], content[i + 2]]);
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
+  const pixels: { cell: number; colour: Rgb }[] = [];
+  for (let cell = 0; cell < size * size; cell++) {
+    const a = content[cell * 4 + 3];
+    if (a <= 32) continue;
+    ink++;
+    if (a >= 200) solid++;
+    if (a < 224) soft++;
+    alphaSum += a;
+    if (a >= 128) pixels.push({ cell, colour: [content[cell * 4], content[cell * 4 + 1], content[cell * 4 + 2]] });
+    if (a <= 48) continue;
+    minX = Math.min(minX, cell % size);
+    maxX = Math.max(maxX, cell % size);
+    minY = Math.min(minY, Math.floor(cell / size));
+    maxY = Math.max(maxY, Math.floor(cell / size));
   }
 
-  if (ink === 0) {
-    const what = design.source === "image" ? "Add an image" : design.source === "emoji" ? "Pick an emoji" : "Type a letter";
-    return {
-      issues: [{ id: "empty", severity: "warn", title: "Nothing to draw yet", detail: `${what} to see how it holds up at 16 px.` }],
-      readable: false,
-      suggested: [],
-      inkWidth: 0,
-      inkHeight: 0,
-    };
+  if (ink === 0 || maxX < 0) {
+    const detail = design.source === "image" ? "Add an image to see how it holds up at 16 px." : design.source === "emoji" ? "Pick an emoji to see how it holds up at 16 px." : "Type a letter to see how it holds up at 16 px.";
+    return { issues: [{ id: "empty", severity: "warn", title: "Nothing to draw yet", detail }], readable: false, suggested: [], width: 0, height: 0, ink: 0, soft: 0, contrast: 1 };
   }
 
-  const inkWidth = maxX - minX + 1;
-  const inkHeight = maxY - minY + 1;
-  const coversTile = ink / (SMALL * SMALL) > 0.85;
+  const width = maxX - minX + 1;
+  const height = maxY - minY + 1;
+  const coversTile = ink / (size * size) > 0.85;
 
   // 1. Too many characters.
-  if (design.source === "text") {
-    const chars = countGraphemes(layout.text);
-    if (chars >= 3) {
+  if (design.source === "text" && !painted) {
+    const count = countGraphemes(layout.text);
+    if (count >= 3) {
       issues.push({
         id: "chars",
         severity: "warn",
-        title: `${chars} characters do not fit in 16 pixels`,
-        detail: `Each letter is only about ${Math.max(1, Math.round(inkWidth / chars))} px wide. Try a single letter for a clearer icon.`,
-        fix: applied("firstLetter") ? undefined : "firstLetter",
+        title: "{count} characters do not fit in 16 pixels",
+        detail: "Each letter is only about {wide} px wide. Try a single letter for a clearer icon.",
+        values: { count, wide: Math.max(1, Math.round(width / count)) },
+        fix: offer("firstLetter"),
       });
     }
   }
 
   // 2. The mark is small inside the tile.
-  if (!coversTile && Math.max(inkWidth, inkHeight) <= 9) {
+  if (!coversTile && Math.max(width, height) <= 9) {
     issues.push({
       id: "small",
       severity: "warn",
-      title: `The mark is only ${inkWidth} × ${inkHeight} px of the 16 px tile`,
+      title: "The mark is only {width} × {height} px of the 16 px tile",
       detail: "Padding that looks balanced at 512 px leaves too few pixels for the mark itself in a browser tab.",
-      fix: applied("noPadding") ? undefined : "noPadding",
+      values: { width, height },
+      fix: offer("noPadding"),
     });
   }
 
@@ -113,61 +150,53 @@ export function analyzeCrispness(design: IconDesign, assets: RenderAssets): Cris
       id: "thin",
       severity: "warn",
       title: "Strokes are thinner than one pixel",
-      detail: canGoBolder
-        ? `Thin strokes are averaged into grey and look blurry. ${getFontChoice(design.fontId).label} has a heavier weight that holds up better.`
-        : "Thin strokes are averaged into grey and look blurry. A larger mark or a sturdier font holds up better.",
-      fix: canGoBolder ? (applied("bolder") ? undefined : "bolder") : applied("noPadding") ? undefined : "noPadding",
+      detail: canGoBolder ? "Thin strokes are averaged into grey and look blurry. {font} has a heavier weight that holds up better." : "Thin strokes are averaged into grey and look blurry. A larger mark or a sturdier font holds up better.",
+      values: { font: getFontChoice(design.fontId).label },
+      fix: offer(canGoBolder ? "bolder" : "noPadding"),
     });
   }
 
-  // 4. Contrast between the mark and what is behind it. Text has one colour;
-  // pictures and emoji have many, so they are judged by how much of the mark
-  // stands out.
-  if (!coversTile) {
-    const textColor = design.source === "text" ? hexToRgb(design.textColor) : null;
-    const standsOut = (behind: Rgb, minimum: number) => {
-      if (textColor) return contrastRatio(textColor, behind) >= minimum;
-      if (pixels.length === 0) return true;
-      return pixels.filter((c) => contrastRatio(c, behind) >= minimum).length / pixels.length >= 0.3;
-    };
-    if (layout.bg.mode === "transparent") {
-      const onLight = standsOut(LIGHT_TAB, 1.7);
-      const onDark = standsOut(DARK_TAB, 1.7);
-      if (!onLight || !onDark) {
-        issues.push({
-          id: "contrast",
-          severity: "warn",
-          title: `The mark fades into ${onLight ? "dark" : "light"} browser tabs`,
-          detail: "With no background the icon sits directly on the tab colour, and browsers use both light and dark tabs. A background colour keeps it visible in both.",
-        });
-      }
-    } else {
-      const bg: Rgb =
-        layout.bg.mode === "solid" ? hexToRgb(layout.bg.color) : mixRgb(hexToRgb(layout.bg.from), hexToRgb(layout.bg.to));
-      if (!standsOut(bg, textColor ? 2.2 : 2)) {
-        const ratio = textColor ? ` (${contrastRatio(textColor, bg).toFixed(1)}:1)` : "";
-        issues.push({
-          id: "contrast",
-          severity: "warn",
-          title: `Low contrast between mark and background${ratio}`,
-          detail: "At this size only strong contrast survives. Aim for 3:1 or more by darkening one colour or lightening the other.",
-        });
-      }
+  // 4. Contrast between the mark and what is behind it, pixel by pixel. Letters have one colour, so
+  // nearly all of them have to stand out; pictures and emoji have many, there a good part is enough.
+  const part = design.source === "text" && !painted ? 0.2 : 0.7;
+  const against = (behind: (cell: number) => Rgb) => share(pixels.map(({ cell, colour }) => contrastRatio(colour, behind(cell))), part);
+  let contrast: number;
+  if (layout.bg.mode === "transparent") {
+    const onLight = against(() => lightTab);
+    const onDark = against(() => darkTab);
+    contrast = Math.min(onLight, onDark);
+    if (contrast < 1.7) {
+      issues.push({
+        id: "contrast",
+        severity: "warn",
+        title: onLight < 1.7 ? "The mark fades into light browser tabs" : "The mark fades into dark browser tabs",
+        detail: "With no background the icon sits directly on the tab colour, and browsers use both light and dark tabs. A background colour keeps it visible in both.",
+      });
+    }
+  } else {
+    contrast = against((cell) => groundAt(layout, cell) ?? lightTab);
+    if (!coversTile && contrast < (design.source === "text" ? 2.2 : 2)) {
+      issues.push({
+        id: "contrast",
+        severity: "warn",
+        title: "Low contrast between mark and background",
+        detail: "Only {ratio}:1. At this size only strong contrast survives. Aim for 3:1 or more by darkening one colour or lightening the other.",
+        values: { ratio: contrast.toFixed(1) },
+      });
     }
   }
 
   // 5. Detail that cannot survive 16 px (pictures only).
-  if (design.source === "image" && assets.image) {
-    const busy = edgeDensity(design, assets, usingSmall ? "small" : "standard");
+  if (design.source === "image" && sheet.assets.image && !painted) {
     // Average opacity of the mark's pixels: line art thinner than a pixel fades to a haze.
     const opacity = alphaSum / ink / 255;
-    if (busy > 0.36) {
+    if (edgeDensity(sheet) > 0.36) {
       issues.push({
         id: "detail",
-        severity: issues.some((i) => i.severity === "warn") ? "tip" : "warn",
+        severity: issues.some((issue) => issue.severity === "warn") ? "tip" : "warn",
         title: "Fine detail is lost at 16 px",
         detail: "Small text, textures and busy artwork blur together. A bold, simple mark with little padding reads best in a tab.",
-        fix: applied("noPadding") ? undefined : "noPadding",
+        fix: offer("noPadding"),
       });
     } else if (opacity < 0.5) {
       issues.push({
@@ -175,34 +204,50 @@ export function analyzeCrispness(design: IconDesign, assets: RenderAssets): Cris
         severity: "warn",
         title: "The lines are too thin for 16 px",
         detail: "Lines thinner than a pixel fade into a faint haze. Use a version of the mark with thicker strokes or filled shapes, and less padding.",
-        fix: applied("noPadding") ? undefined : "noPadding",
+        fix: offer("noPadding"),
       });
     }
   }
 
   // 6. Hairline border.
-  if (layout.border && layout.border.width * SMALL < 1) {
+  if (layout.border && layout.border.width * size < 1) {
     issues.push({
       id: "border",
       severity: "tip",
       title: "The border is thinner than one pixel at 16 px",
       detail: "It shows up as a faint, uneven edge. Small icons are cleaner without it.",
-      fix: applied("noBorder") ? undefined : "noBorder",
+      fix: offer("noBorder"),
     });
   }
 
-  const suggested: SmallFix[] = [];
-  for (const issue of issues) {
-    if (issue.fix && !suggested.includes(issue.fix)) suggested.push(issue.fix);
+  // 7. Edges between two pixels. Only said when lining up really helps.
+  if (!design.snap && !painted && !coversTile) {
+    const fit = makeSheet({ ...sheet.look, design: { ...design, snap: true } }, sheet.assets).fit(16);
+    if (fit && fit.before > 0.12 && fit.soft < fit.before * 0.8) {
+      issues.push({
+        id: "soft",
+        severity: "tip",
+        title: "Edges fall between two pixels",
+        detail: "They are drawn as grey fringes. Moving the mark by less than a pixel makes most of them sharp.",
+        fix: "snap",
+      });
+    }
   }
 
-  return {
-    issues,
-    readable: !issues.some((i) => i.severity === "warn"),
-    suggested,
-    inkWidth,
-    inkHeight,
-  };
+  const suggested: Fix[] = [];
+  for (const { fix } of issues) if (fix && !suggested.includes(fix)) suggested.push(fix);
+  return { issues, readable: !issues.some((issue) => issue.severity === "warn"), suggested, width, height, ink, soft, contrast };
+}
+
+/** The design with these problems taken care of. */
+export function withFixes(design: IconDesign, fixes: readonly Fix[]): IconDesign {
+  const small = { ...design.small };
+  for (const fix of fixes) {
+    if (fix === "snap") continue;
+    small.enabled = true;
+    small[fix] = true;
+  }
+  return { ...design, small, snap: design.snap || fixes.includes("snap") };
 }
 
 /**
@@ -211,10 +256,11 @@ export function analyzeCrispness(design: IconDesign, assets: RenderAssets): Cris
  * logo with a tagline is edges nearly everywhere, and none of them survive
  * being shrunk to 16 px.
  */
-function edgeDensity(design: IconDesign, assets: RenderAssets, variant: "small" | "standard"): number {
-  const layout = resolveLayout(design, variant);
-  const size = 64;
-  const data = canvasImageData(renderIcon(size, layout, design, assets, { contentOnly: true })).data;
+function edgeDensity({ look, assets }: Sheet): number {
+  const { design } = look;
+  const layout = resolveLayout(design, design.small.enabled ? "small" : "standard");
+  const wide = 64;
+  const data = canvasImageData(renderIcon(wide, layout, design, assets, { contentOnly: true })).data;
   const differs = (i: number, j: number) => {
     const a1 = data[i + 3] / 255;
     const a2 = data[j + 3] / 255;
@@ -229,12 +275,12 @@ function edgeDensity(design: IconDesign, assets: RenderAssets, variant: "small" 
   };
   let area = 0;
   let edges = 0;
-  for (let y = 0; y < size - 1; y++) {
-    for (let x = 0; x < size - 1; x++) {
-      const i = (y * size + x) * 4;
+  for (let y = 0; y < wide - 1; y++) {
+    for (let x = 0; x < wide - 1; x++) {
+      const i = (y * wide + x) * 4;
       if (data[i + 3] < 13) continue;
       area++;
-      if (differs(i, i + 4) || differs(i, i + size * 4)) edges++;
+      if (differs(i, i + 4) || differs(i, i + wide * 4)) edges++;
     }
   }
   return area === 0 ? 0 : edges / area;

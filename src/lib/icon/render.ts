@@ -1,7 +1,10 @@
 import type { Font } from "opentype.js";
-import { fontCovers } from "./fonts";
+import { picture } from "@/kit/picture";
+import { readableOn } from "./color";
+import { fontCovers, fontKey } from "./fonts";
 import { gradientLine, type Layout } from "./layout";
-import type { IconDesign, ImageAsset } from "./types";
+import { letterFrom, markLetter, markPaths } from "./marks";
+import type { IconDesign, ImageAsset, MarkShape, SiteMark } from "./types";
 
 export const SYSTEM_FONT_STACK = `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
 export const EMOJI_FONT_STACK = `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
@@ -22,13 +25,16 @@ export interface EmojiSprite {
 }
 
 export interface RenderAssets {
-  /** Loaded fonts for the current family, keyed by weight. */
-  fonts: Map<number, Font>;
+  /** Loaded fonts, by `fontKey`. */
+  fonts: ReadonlyMap<string, Font>;
   image: ImageAsset | null;
   emoji: EmojiSprite | null;
 }
 
 export const emptyAssets: RenderAssets = { fonts: new Map(), image: null, emoji: null };
+
+/** The font of the letters on the marks for test sites. */
+export const markFont = fontKey("inter", 900);
 
 export function createCanvas(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -37,7 +43,7 @@ export function createCanvas(width: number, height = width): HTMLCanvasElement {
   return canvas;
 }
 
-function context(canvas: HTMLCanvasElement, willRead = false): CanvasRenderingContext2D {
+export function context(canvas: HTMLCanvasElement, willRead = false): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d", willRead ? { willReadFrequently: true } : undefined);
   if (!ctx) throw new Error("Canvas is not available in this browser");
   return ctx;
@@ -94,6 +100,13 @@ export function textOutline(font: Font, key: string, text: string): TextOutline 
   if (outlineCache.size > 200) outlineCache.clear();
   outlineCache.set(cacheKey, outline);
   return outline;
+}
+
+/** The letters of this layout as an outline, or null when the bundled font does not have them. */
+export function letterOutline(layout: Layout, design: IconDesign, assets: RenderAssets): TextOutline | null {
+  const key = fontKey(design.fontId, layout.weight);
+  const font = assets.fonts.get(key);
+  return font ? textOutline(font, key, layout.text) : null;
 }
 
 export interface TextMetricsBox {
@@ -203,7 +216,7 @@ export function makeEmojiSprite(emoji: string): EmojiSprite | null {
 /* ------------------------------------------------------------------ image */
 
 /** Halve a raster image repeatedly so small sizes can be drawn without aliasing. */
-export function buildMips(image: HTMLImageElement, width: number, height: number): HTMLCanvasElement[] {
+export function buildMips(image: CanvasImageSource, width: number, height: number): HTMLCanvasElement[] {
   const mips: HTMLCanvasElement[] = [];
   const maxSide = 1024;
   const first = Math.min(1, maxSide / Math.max(width, height));
@@ -270,8 +283,7 @@ function drawContent(
 ) {
   if (design.source === "text") {
     if (!layout.text) return;
-    const font = assets.fonts.get(layout.weight);
-    const outline = font ? textOutline(font, `${design.fontId}-${layout.weight}`, layout.text) : null;
+    const outline = letterOutline(layout, design, assets);
     ctx.fillStyle = design.textColor;
     if (outline) {
       const { k, tx, ty } = placeOutline(layout, size, outline);
@@ -307,14 +319,24 @@ function drawContent(
   const rect = containRect(layout, size, image.width / image.height);
   const source = pickImageSource(assets, rect.w);
   if (!source) return;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h);
+  // A picture in one colour is painted beside the icon, so that only its own pixels take the colour.
+  const beside = design.tint ? context(createCanvas(size)) : null;
+  const target = beside ?? ctx;
+  target.imageSmoothingEnabled = true;
+  target.imageSmoothingQuality = "high";
+  target.drawImage(source, rect.x, rect.y, rect.w, rect.h);
+  if (!beside) return;
+  beside.globalCompositeOperation = "source-in";
+  beside.fillStyle = design.textColor;
+  beside.fillRect(0, 0, size, size);
+  ctx.drawImage(beside.canvas, 0, 0);
 }
 
 export interface DrawOptions {
   /** Draw only the content: no background, border or shape clipping. */
   contentOnly?: boolean;
+  /** The content, drawn before: it is used instead of drawing it again. */
+  content?: HTMLCanvasElement;
 }
 
 export function drawIcon(
@@ -334,7 +356,8 @@ export function drawIcon(
   ctx.save();
   ctx.clip(path);
   fillBackground(ctx, size, layout);
-  drawContent(ctx, size, layout, design, assets);
+  if (options.content) ctx.drawImage(options.content, 0, 0);
+  else drawContent(ctx, size, layout, design, assets);
   if (layout.border) {
     // Stroking at double width while clipped leaves a border entirely inside the shape.
     ctx.lineWidth = layout.border.width * size * 2;
@@ -360,14 +383,40 @@ export function canvasImageData(canvas: HTMLCanvasElement): ImageData {
   return context(canvas, true).getImageData(0, 0, canvas.width, canvas.height);
 }
 
-export function canvasToPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error("The browser could not encode the PNG"));
-        return;
-      }
-      blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject);
-    }, "image/png");
-  });
+export async function canvasToPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  return new Uint8Array(await (await picture(canvas)).arrayBuffer());
+}
+
+/* ------------------------------------------------------------------ marks */
+
+/** Where the letters of a mark go, on a grid of 16 × 16. */
+export function placeMarkLetters(shape: MarkShape, letters: string, font: Font) {
+  const outline = textOutline(font, markFont, letters.trim());
+  if (!outline) return null;
+  const { x, y, box } = markLetter[shape];
+  const w = outline.x2 - outline.x1;
+  const h = outline.y2 - outline.y1;
+  const k = Math.min((shape === "bar" ? 13 : box) / w, box / h);
+  return { d: outline.d, k, tx: x - (k * (outline.x1 + outline.x2)) / 2, ty: y - (k * (outline.y1 + outline.y2)) / 2 };
+}
+
+/** Puts the mark of a test site over a finished icon. */
+export function drawMark(canvas: HTMLCanvasElement, layout: Layout, shape: MarkShape, mark: SiteMark, assets: RenderAssets): void {
+  const size = canvas.width;
+  const ctx = context(canvas, true);
+  ctx.save();
+  // On a circle the corner would hardly show, and a dot always sticks out.
+  if (shape === "bar" || (shape === "corner" && layout.shape !== "circle")) ctx.clip(shapePath(size, layout.shape, layout.radius));
+  ctx.scale(size / 16, size / 16);
+  ctx.fillStyle = mark.color;
+  ctx.fill(new Path2D(markPaths[shape]));
+  const font = size >= letterFrom ? assets.fonts.get(markFont) : undefined;
+  const placed = font ? placeMarkLetters(shape, mark.letter, font) : null;
+  if (placed) {
+    ctx.translate(placed.tx, placed.ty);
+    ctx.scale(placed.k, placed.k);
+    ctx.fillStyle = readableOn(mark.color);
+    ctx.fill(new Path2D(placed.d));
+  }
+  ctx.restore();
 }

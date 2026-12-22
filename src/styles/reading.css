@@ -1,0 +1,131 @@
+/* Questions, answers and the policy: a word on the left, what it means on the right. */
+.reading h1 {
+  max-width: 12ch;
+}
+.reading .lead {
+  max-width: 40ch;
+  margin-block: 28px 0;
+  font-size: clamp(20px, 2vw, 26px);
+  line-height: 1.4;
+}
+.find {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  margin-block: 40px 0;
+  padding-inline: 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--notch);
+  background: var(--field);
+}
+.find:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.find svg {
+  flex: none;
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 19px;
+}
+.find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.find [role="status"] {
+  flex: none;
+  color: var(--muted);
+  font-size: 15px;
+}
+.answers {
+  display: grid;
+  grid-template-columns: minmax(200px, 4fr) 8fr;
+  gap: 14px 56px;
+  margin-block-start: clamp(48px, 6vw, 88px);
+}
+.answers h2 {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  font-size: clamp(34px, 3.6vw, 50px);
+}
+.answers > div {
+  display: grid;
+  gap: 16px;
+  max-width: 68ch;
+  align-content: start;
+}
+.answers details {
+  border-block-end: 1px solid var(--line);
+}
+.answers details + details {
+  margin-block-start: -16px;
+}
+.answers summary {
+  display: flex;
+  align-items: start;
+  gap: 16px;
+  padding-block: 17px;
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.answers summary::-webkit-details-marker {
+  display: none;
+}
+/* A plus of five pixels. Open, it loses the upright ones. */
+.answers summary::after {
+  content: "";
+  flex: none;
+  order: -1;
+  width: 15px;
+  height: 15px;
+  margin-block-start: 5px;
+  background:
+    linear-gradient(var(--ember), var(--ember)) center / 15px 5px no-repeat,
+    linear-gradient(var(--ember), var(--ember)) center / 5px 15px no-repeat;
+}
+.answers details[open] summary::after {
+  background: linear-gradient(var(--ember), var(--ember)) center / 15px 5px no-repeat;
+}
+.answers summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.answers details p {
+  padding-block-end: 22px;
+  padding-inline-start: 31px;
+}
+.kept ul {
+  padding-inline-start: 1.1em;
+  list-style: square;
+}
+.kept .btn {
+  justify-self: start;
+}
+.nothing {
+  margin-block-start: 48px;
+  font-size: 19px;
+}
+.reading > .quiet {
+  margin-block-start: 72px;
+}
+@media (max-width: 860px) {
+  .answers {
+    grid-template-columns: 1fr;
+  }
+  .answers h2 {
+    position: static;
+  }
+}

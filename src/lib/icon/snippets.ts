@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import type { WebAppSettings } from "./types";
+import type { SiteMark, WebAppSettings } from "./types";
 
 export const FILES = {
   ico: "favicon.ico",
@@ -45,9 +45,12 @@ export function manifestIcons(base: string): ManifestIcon[] {
   ];
 }
 
+/** The name of the site. Until somebody types one it is "My Site", in the language of the page. */
+export const siteName = (app: WebAppSettings): string => app.name.trim() || t("My Site");
+
 export function buildManifest(app: WebAppSettings): string {
   const base = normalizeBasePath(app.basePath);
-  const name = app.name.trim() || t("My Site");
+  const name = siteName(app);
   // The manifest sits next to the icons and its paths resolve against its own address: with a relative
   // folder such as ./icons the folder must not be repeated.
   const iconBase = base.startsWith(".") ? "" : base;
@@ -78,6 +81,44 @@ export function buildHtmlSnippet(app: WebAppSettings, hasSvg: boolean): string {
   return lines.join("\n");
 }
 
+/** The icon inside the page itself, for a single file that has no folder of its own. */
+export function buildInlineSnippet(file: { mime: string; bytes: Uint8Array }): string {
+  let binary = "";
+  for (const byte of file.bytes) binary += String.fromCharCode(byte);
+  return `<link rel="icon" href="data:${file.mime};base64,${btoa(binary)}">`;
+}
+
+/** Shows the marked icons on test sites, for plain HTML pages. */
+export function buildSitesSnippet(sites: readonly SiteMark["id"][]): string {
+  const tests: Record<SiteMark["id"], string> = { staging: `/^(staging|test|dev)\\./.test(location.hostname)`, local: `/^(localhost|127\\.|\\[::1\\])/.test(location.hostname)` };
+  const choice = sites.map((id) => `${tests[id]} ? "${id}/" : `).join("");
+  return `<script>
+  // ${t("Test sites get the icons with the mark. Change the names to yours.")}
+  const folder = ${choice}"";
+  if (folder) {
+    for (const link of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
+      link.href = link.href.replace(/[^/]+$/, (file) => folder + file);
+    }
+  }
+</script>`;
+}
+
+/** The same for Next.js, on the server: the address stays, the file behind it changes. */
+export function buildNextSitesSnippet(sites: readonly SiteMark["id"][], hasSvg: boolean): string {
+  const files = ["/favicon.ico", hasSvg ? "/icon.svg" : "/icon.png", "/apple-icon.png"];
+  return `// next.config.ts
+// ${t("Set ICON_SET to {names} on your test sites, and leave it out on the live one.", { names: sites.map((id) => `"${id}"`).join(" / ") })}
+const set = process.env.ICON_SET;
+
+export default {
+  async rewrites() {
+    const files = ${JSON.stringify(files)};
+    return { beforeFiles: set ? files.map((source) => ({ source, destination: \`/\${set}\${source}\` })) : [] };
+  },
+};
+`;
+}
+
 /** Where each file goes in a Next.js project that uses the app/ directory. */
 export function nextFileMap(hasSvg: boolean): { from: string; to: string; note: string }[] {
   return [
@@ -102,7 +143,7 @@ export function buildNextManifest(app: WebAppSettings): string {
   const icons = manifestIcons("/")
     .map((i) => `      { src: ${jsString(i.src)}, sizes: ${jsString(i.sizes)}, type: ${jsString(i.type)}, purpose: ${jsString(i.purpose)} },`)
     .join("\n");
-  const name = app.name.trim() || t("My Site");
+  const name = siteName(app);
   const shortName = app.shortName.trim() || name;
   return `import type { MetadataRoute } from "next";
 

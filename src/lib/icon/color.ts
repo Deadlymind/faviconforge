@@ -14,6 +14,8 @@ export function hexToRgb(value: string): Rgb {
   return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 }
 
+export const rgbToHex = (rgb: readonly number[]): string => `#${rgb.slice(0, 3).map((part) => Math.round(part).toString(16).padStart(2, "0")).join("")}`;
+
 export function mixRgb(a: Rgb, b: Rgb, t = 0.5): Rgb {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
@@ -33,3 +35,6 @@ export function contrastRatio(a: Rgb, b: Rgb) {
   const lb = luminance(b);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
+
+/** Black or white, whichever is easier to read on this colour. */
+export const readableOn = (color: string): string => (contrastRatio(hexToRgb(color), [0, 0, 0]) >= contrastRatio(hexToRgb(color), [255, 255, 255]) ? "#000000" : "#ffffff");

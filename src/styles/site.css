@@ -1,0 +1,200 @@
+/* Head, foot and the pages of text. */
+.site-head {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  padding-inline: clamp(8px, 1.2vw, 20px);
+  background: var(--chrome);
+}
+/* A tab has steps instead of round shoulders, and it stands on the page. */
+.tab {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  margin-block-start: 8px;
+  padding: 6px 20px 8px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tab::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: transparent;
+  clip-path: polygon(0 100%, 0 12px, 4px 12px, 4px 4px, 12px 4px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 12px, 100% 12px, 100% 100%);
+}
+.tab:hover::before {
+  background: color-mix(in srgb, var(--tab) 45%, transparent);
+}
+.tab[aria-current="page"]::before {
+  background: var(--tab);
+}
+/* The page flows out to both sides under the tab in front. */
+.tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: -8px;
+  bottom: 0;
+  height: 8px;
+  background: var(--tab);
+  clip-path: polygon(0 100%, 0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% 100%);
+}
+.tab svg {
+  flex: none;
+}
+.site-tabs {
+  display: flex;
+  align-items: end;
+  min-width: 0;
+}
+.brand {
+  gap: 12px;
+  padding-inline: 16px 22px;
+}
+.brand span {
+  font-family: var(--pixel);
+  font-variation-settings: "ELGR" 1, "ELSH" 2;
+  font-weight: 640;
+  font-size: 27px;
+  line-height: 1;
+}
+.brand-icon {
+  width: 24px;
+  height: 24px;
+}
+.site-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding-block: 8px;
+}
+.pages-button {
+  display: none;
+}
+.dark .theme-button svg:first-child,
+html:not(.dark) .theme-button svg:last-child {
+  display: none;
+}
+@media (max-width: 1040px) {
+  .site-tabs .tab {
+    padding-inline: 13px;
+    gap: 9px;
+  }
+}
+@media (max-width: 860px) {
+  .site-tabs {
+    display: none;
+  }
+  .pages-button {
+    display: inline-grid;
+  }
+}
+@media (max-width: 420px) {
+  .site-tools {
+    gap: 0;
+  }
+  .brand {
+    gap: 8px;
+    padding-inline: 8px 10px;
+  }
+  .brand span {
+    font-size: 23px;
+  }
+}
+@media (max-width: 350px) {
+  .brand span {
+    font-size: 19px;
+  }
+  .site-tools .icon-button,
+  .site-tools .k-loadout {
+    width: 38px;
+  }
+}
+
+.site-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px 48px;
+  padding: 48px var(--side) 52px;
+  background: var(--chrome);
+}
+.site-foot p {
+  max-width: 30ch;
+  font-size: 17px;
+}
+.site-foot strong {
+  display: block;
+  font-family: var(--pixel);
+  font-weight: 620;
+  font-size: 30px;
+  line-height: 1.05;
+}
+.site-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+}
+.site-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Pages of text */
+.reading {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: clamp(36px, 6vw, 84px) var(--side) 96px;
+}
+.reading h1 {
+  font-size: clamp(54px, 9vw, 128px);
+}
+
+.site-tools .ld-lang {
+  height: 40px;
+  border-radius: var(--notch);
+  font-family: var(--text);
+  font-size: 14px;
+}
+.site-tools .ld-lang:hover {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+
+/* A page that is not there */
+.missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px clamp(32px, 6vw, 96px);
+  padding: 48px var(--side) 80px;
+}
+.missing .pixel {
+  color: var(--ember);
+  font-weight: 300;
+  font-size: clamp(180px, 34vw, 480px);
+  line-height: 0.75;
+}
+.missing div {
+  display: grid;
+  gap: 18px;
+  max-width: 26ch;
+}
+.missing h1 {
+  font-size: clamp(44px, 5vw, 76px);
+}
+.missing .row {
+  flex-wrap: wrap;
+  margin-block-start: 8px;
+}
