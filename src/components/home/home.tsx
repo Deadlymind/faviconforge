@@ -80,7 +80,7 @@ export function Home() {
 
   const take = async (files: File[]) => {
     const [file] = files;
-    const kind = await kindOf(file);
+    const kind = await kindOf(file, file.name);
     if (kind === "zip" || kind === "ico") {
       sendFiles([file]);
       router.push("/inspector/");

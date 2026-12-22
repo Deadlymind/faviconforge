@@ -107,12 +107,15 @@
   font-size: 15px;
   line-height: 1.2;
 }
+/* One line each, or the sizes would not stand on one line. The whole name is above, for the chosen one. */
 .cut-strip small {
-  max-width: 108px;
+  max-width: 150px;
+  overflow: hidden;
   color: #b9c3d1;
   font-size: 13px;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .findings {
   display: grid;

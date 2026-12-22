@@ -79,7 +79,7 @@ export function Desk() {
   }, [set, tellLost]);
 
   const take = async ([file]: File[]) => {
-    if ((await kindOf(file)) !== "zip") {
+    if ((await kindOf(file, file.name)) !== "zip") {
       await bring({ name: file.name, blob: file });
       return;
     }

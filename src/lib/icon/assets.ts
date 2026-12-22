@@ -11,7 +11,7 @@ export const maxPictureBytes = 25 * 1024 * 1024;
 export type FileKind = "svg" | "ico" | "raster" | "zip";
 
 /** Goes by the first bytes: a name can say anything. */
-export async function kindOf(file: Blob & { name?: string }): Promise<FileKind | null> {
+export async function kindOf(file: Blob, name: string): Promise<FileKind | null> {
   const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
   const starts = (...bytes: number[]) => bytes.every((byte, index) => head[index] === byte);
   if (starts(0x50, 0x4b, 3, 4) || starts(0x50, 0x4b, 5, 6)) return "zip";
@@ -19,7 +19,7 @@ export async function kindOf(file: Blob & { name?: string }): Promise<FileKind |
   if (starts(0x89, 0x50, 0x4e, 0x47) || starts(0xff, 0xd8) || starts(0x47, 0x49, 0x46) || starts(0x42, 0x4d)) return "raster";
   const text = new TextDecoder("latin1").decode(head);
   if (/^RIFF[\s\S]{4}WEBP/.test(text) || /^[\s\S]{4}ftypavi[fs]/.test(text)) return "raster";
-  if (/\.svg$/i.test(file.name ?? "") || file.type === "image/svg+xml" || /^\W*<(\?xml|svg|!doctype svg|!--)/i.test(text)) return "svg";
+  if (/\.svg$/i.test(name) || file.type === "image/svg+xml" || /^\W*<(\?xml|svg|!doctype svg|!--)/i.test(text)) return "svg";
   return null;
 }
 
@@ -140,7 +140,7 @@ export function loadPicture({ name, blob }: Picture): Promise<ImageAsset> {
   if (!pending) {
     pending = (async () => {
       if (blob.size > maxPictureBytes) throw new Error("That image is larger than 25 MB. Use a smaller file.");
-      const kind = await kindOf(Object.assign(blob, { name }));
+      const kind = await kindOf(blob, name);
       if (kind === "svg") return readSvg(name, blob);
       if (kind === "ico") return readIcon(name, blob);
       if (kind === "raster") return readRaster(name, blob);

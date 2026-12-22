@@ -91,3 +91,27 @@ export function pngSize(bytes: Uint8Array): [number, number] {
   const view = new DataView(bytes.buffer, bytes.byteOffset);
   return [view.getUint32(16), view.getUint32(20)];
 }
+
+/** A PNG with a box of one colour on nothing. */
+export const pictureFile = async (page: Page, width: number, height: number, colour: string, box: readonly [number, number, number, number]): Promise<Buffer> =>
+  Buffer.from(
+    await page.evaluate(
+      ([w, h, fill, x, y, across, down]) => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.fillStyle = fill;
+        ctx?.fillRect(x, y, across, down);
+        return canvas.toDataURL("image/png").split(",")[1];
+      },
+      [width, height, colour, ...box] as const,
+    ),
+    "base64",
+  );
+
+/** Makes every word that would be translated 40 % longer. Names of files and what people typed stay. */
+export const stretch = (page: Page) =>
+  page.evaluate(() => {
+    const skip = "[data-kit], [data-user-content], .brand, script, style, noscript, code, pre";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node instanceof Element && node.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeType === Node.TEXT_NODE) node.nodeValue = (node.nodeValue ?? "").replace(/(?<=^|\s)\p{L}{3,}(?=$|[\s,:;?]|\.(?:\s|$))/gu, (word) => word + word.slice(1, 1 + Math.ceil(word.length * 0.4)));
+  });

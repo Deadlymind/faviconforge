@@ -3,8 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { decodeIco, encodeIco } from "../src/lib/icon/ico";
 import { oldIcon } from "../src/lib/icon/sample";
-import { boardColours, choose, drawLine, filesIn, hexAt, note, open, pictures, pixelsIn, pngSize, save } from "./app";
-import { settle, sizes } from "./site";
+import { boardColours, choose, drawLine, filesIn, hexAt, note, open, pictureFile, pictures, pixelsIn, pngSize, save, stretch } from "./app";
+import { nameOf, overflow, settle, sizes } from "./site";
 
 const shot = { type: "jpeg", quality: 82 } as const;
 const read = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -131,7 +131,7 @@ test.describe("generator", () => {
     await page.keyboard.press("Control+z");
     await expect(page.getByText("6 pixels painted by you")).toBeVisible();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await expect(page.getByText("Click or drag to paint pixels.")).toBeVisible();
+    await expect(page.getByText("Makes pixels see-through.")).toBeVisible();
     await page.getByRole("button", { name: "Redo", exact: true }).click();
     await page.keyboard.press("Control+Shift+z");
     await expect.poll(async () => (await boardColours(page)).join()).toBe(painted.join());
@@ -270,6 +270,37 @@ test.describe("generator", () => {
     expect(wrong).toEqual([]);
   });
 
+  test("a picture from the computer: drawn, kept, refused when damaged, and gone with Undo", async ({ page }) => {
+    await open(page, "/generator/");
+    const start = await boardColours(page);
+    const upload = (name: string, mimeType: string, buffer: Buffer) => choose(page, () => more(page, "Open a picture or a ZIP"), { name, mimeType, buffer });
+    await upload("raft.png", "image/png", await pictureFile(page, 300, 200, "#1f6feb", [50, 0, 200, 200]));
+    await expect(page.getByText("raft.png")).toBeVisible();
+    // Two thirds of the width, all of the height, and nothing behind it.
+    const blue = "#1f6feb";
+    await expect.poll(async () => (await boardColours(page))[cell(8, 8)]).toBe(blue);
+    const drawn = await boardColours(page);
+    expect([drawn[cell(1, 8)], drawn[cell(14, 8)]]).toEqual(["transparent", "transparent"]);
+    const zip = await filesIn(await downloadZip(page));
+    expect(hexAt(await pixelsIn(page, zip["icon-512.png"]), 512, 256, 256)).toBe(blue);
+    expect(hexAt(await pixelsIn(page, zip["apple-touch-icon.png"]), 180, 4, 4)).not.toBe("transparent");
+
+    // Neither a damaged picture nor another file under its name takes the work away.
+    await upload("torn.png", "image/png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]));
+    await expect(page.getByText("The image could not be decoded.")).toBeVisible();
+    await upload("letter.png", "image/png", Buffer.from("Dear Sir or Madam"));
+    await expect(page.getByText("Use a PNG, JPEG, WebP, AVIF, GIF, BMP, ICO or SVG picture.")).toBeVisible();
+    await expect(page.getByText("raft.png")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("raft.png")).toBeVisible();
+    await expect.poll(async () => (await boardColours(page)).join()).toBe(drawn.join());
+    await more(page, "Start over");
+    await expect.poll(async () => (await boardColours(page)).join()).toBe(start.join());
+    await page.locator("[data-kit]").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await boardColours(page)).join()).toBe(drawn.join());
+  });
+
   test("the design of the version before this one is taken over", async ({ page }) => {
     await page.goto("/privacy/");
     await page.evaluate(() => {
@@ -383,8 +414,13 @@ test.describe("inspector", () => {
     await expect(page.getByText("Not found: icon-512.png")).toBeVisible();
 
     // Not an icon at all: what was open stays open.
-    await choose(page, pickButton, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Buy milk") });
-    await expect(page.getByText("There is no icon in notes.txt")).toBeVisible();
+    const milk = Buffer.from("Buy milk");
+    await choose(page, pickButton, { name: "notes.txt", mimeType: "text/plain", buffer: milk });
+    await expect(page.getByText("notes.txt is not a file this app can open.")).toBeVisible();
+    await choose(page, pickButton, { name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync({ "notes.txt": new Uint8Array(milk) })) });
+    await expect(page.getByText("There is no icon in notes.zip")).toBeVisible();
+    await choose(page, pickButton, { name: "half.zip", mimeType: "application/zip", buffer: Buffer.from(poor.subarray(0, 900)) });
+    await expect(page.getByText("The ZIP file is damaged or not complete.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "1 of 8 sizes is missing" })).toBeVisible();
   });
 });
@@ -407,8 +443,8 @@ test("on a phone: paint, design, check, download, and the draft after a reload",
   await page.getByRole("button", { name: "Lagoon" }).tap();
   await picture("design");
   await pane("Check");
-  await expect(page.getByRole("heading", { name: "Reads well at 16 px" })).toBeVisible();
   await picture("check");
+  await expect(page.getByRole("heading", { name: "Reads well at 16 px" })).toBeVisible();
   await pane("Files");
   await picture("files");
   const zip = await filesIn(await downloadZip(page));
@@ -419,4 +455,34 @@ test("on a phone: paint, design, check, download, and the draft after a reload",
   await pane("Design");
   await expect(page.getByRole("button", { name: "Lagoon" })).toHaveAttribute("aria-pressed", "true");
   await context.close();
+});
+
+// Other languages need more room than English, and some phones are small.
+test("holds words that are 40 % longer, on every window from 320 px", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const wide: string[] = [];
+  for (const width of [320, 768, 1024, 1280]) {
+    const small = width < 700;
+    const context = await browser.newContext({ viewport: { width, height: small ? 640 : 800 }, isMobile: small, hasTouch: small });
+    const page = await context.newPage();
+    const look = async (name: string) => {
+      await settle(page, 200);
+      await stretch(page);
+      for (const found of await overflow(page)) wide.push(`${width} ${name}: ${found}`);
+      await page.screenshot({ path: `${pictures}/long-${width}-${name}.jpg`, fullPage: small, ...shot });
+    };
+    for (const route of ["/", "/generator/", "/inspector/", "/faq/"]) {
+      await page.goto(route);
+      await look(nameOf(route));
+      if (route !== "/generator/" || !small) continue;
+      for (const pane of ["Design", "Check", "Files"]) {
+        await page.goto(route);
+        await settle(page);
+        await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: pane }).tap();
+        await look(pane.toLowerCase());
+      }
+    }
+    await context.close();
+  }
+  expect(wide).toEqual([]);
 });
