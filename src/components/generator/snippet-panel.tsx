@@ -9,6 +9,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildHtmlSnippet, buildManifest, buildNextSnippet } from "@/lib/icon/snippets";
 import type { Generator, RenderState } from "./use-generator";
 
+// Translate the instruction as a sentence so the code can go wherever the
+// language requires, while keeping punctuation out of the literal path or tag.
+function Instruction({ text, literal }: { text: string; literal: string }) {
+  const [before, after] = t(text).split(literal);
+  return (
+    <p translate="no" className="text-sm text-muted-foreground">
+      {before}
+      <bdi dir="ltr"><code className="font-mono text-[13px]">{literal}</code></bdi>
+      {after}
+    </p>
+  );
+}
+
 function CodeBlock({ code, label }: { code: string; label: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -49,19 +62,21 @@ export function SnippetPanel({ gen, renders }: { gen: Generator; renders: Render
       <Tabs defaultValue="html" dir={rtl() ? "rtl" : "ltr"}>
         <TabsList className="max-w-full">
           <TabsTrigger value="html" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">HTML</TabsTrigger>
-          <TabsTrigger value="next" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">Next.js app/</TabsTrigger>
+          <TabsTrigger value="next" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs"><bdi dir="ltr">Next.js app/</bdi></TabsTrigger>
           <TabsTrigger value="manifest" className="px-3 max-[399px]:px-1.5 max-[399px]:text-xs">site.webmanifest</TabsTrigger>
         </TabsList>
         <TabsContent value="html" className="space-y-3 pt-3">
-          <p className="text-sm text-muted-foreground">
-            Copy the files to the root of your site, then paste this inside <code className="font-mono text-[13px]">&lt;head&gt;</code> on every page.
-          </p>
+          <Instruction
+            text="Copy the files to the root of your site, then paste this inside <head> on every page."
+            literal="<head>"
+          />
           <CodeBlock code={buildHtmlSnippet(app, hasSvg)} label="HTML snippet" />
         </TabsContent>
         <TabsContent value="next" className="space-y-3 pt-3">
-          <p className="text-sm text-muted-foreground">
-            Next.js writes the tags itself when the files sit in <code className="font-mono text-[13px]">app/</code>. The “ZIP for Next.js” download is already laid out this way.
-          </p>
+          <Instruction
+            text="Next.js writes the tags itself when the files sit in app/. The “ZIP for Next.js” download is already laid out this way."
+            literal="app/"
+          />
           <CodeBlock code={buildNextSnippet(app, hasSvg)} label="Next.js setup" />
         </TabsContent>
         <TabsContent value="manifest" className="space-y-3 pt-3">

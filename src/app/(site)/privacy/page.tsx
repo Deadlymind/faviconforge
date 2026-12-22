@@ -33,7 +33,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "Cookies and local storage",
     body: [
       "FaviconForge does not use tracking or advertising cookies.",
-      "Two things are saved in your browser's local storage so they are still there on your next visit: your light or dark theme preference, and your current design settings (colours, shape, text, emoji and the site details you typed for the manifest). Uploaded images are never saved. This data stays on your device, and you can remove it with “Start over” in the generator or by clearing the site's data in your browser settings.",
+      "Your browser’s local storage remembers your language, theme and design settings, including colours, shape, text, emoji and site details for the manifest. Uploaded images are never saved. Choose “Start over” to reset the design and site details. To remove all saved preferences, clear this site’s data in your browser.",
     ],
   },
   {
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 sm:py-20">
       <h1 className="font-heading text-5xl leading-none font-black tracking-wide sm:text-6xl">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-xl border border-brand/40 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-ink" />
         <p className="text-[15px]">

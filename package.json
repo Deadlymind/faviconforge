@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run build",
-    "assets": "node --experimental-strip-types scripts/generate-brand-assets.mjs"
+    "assets": "node --experimental-strip-types scripts/generate-brand-assets.mjs",
+    "postbuild": "node scripts/social.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

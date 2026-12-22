@@ -14,7 +14,7 @@ const files: { name: string; pixels: string; use: string }[] = [
   { name: "icon-192.png", pixels: "192", use: "The Android home screen." },
   { name: "icon-512.png", pixels: "512", use: "Install prompts and splash screens." },
   { name: "icon-maskable-192.png", pixels: "192", use: "Android launchers that cut icons into their own shape." },
-  { name: "icon-maskable-512.png", pixels: "512", use: "The same, large." },
+  { name: "icon-maskable-512.png", pixels: "512", use: "Large maskable icon for Android launchers." },
   { name: "site.webmanifest", pixels: "Text", use: "Tells browsers your site's name, colours and icons." },
   { name: "head.html", pixels: "Text", use: "The tags to paste into your pages." },
 ];

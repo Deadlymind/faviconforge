@@ -112,7 +112,7 @@ export function CrispnessPanel({ gen, renders }: { gen: Generator; renders: Rend
 
           {!small.enabled && crispness.suggested.length > 1 ? (
             <Button size="sm" translate="no" className="h-auto min-h-7 max-w-full bg-brand py-1 font-semibold whitespace-normal text-brand-foreground hover:bg-brand/85" onClick={() => applyFixes(crispness.suggested)}>
-              {t(`Apply all ${crispness.suggested.length} fixes to the small icon`)}
+              {t(`Apply ${crispness.suggested.length} fixes to the small icon`)}
             </Button>
           ) : null}
         </div>

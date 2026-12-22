@@ -89,7 +89,7 @@ export function analyzeCrispness(design: IconDesign, assets: RenderAssets): Cris
         id: "chars",
         severity: "warn",
         title: `${chars} characters do not fit in 16 pixels`,
-        detail: `Each letter gets about ${Math.max(1, Math.round(inkWidth / chars))} pixels of width, which is too few to tell them apart. One letter stays sharp.`,
+        detail: `Each letter is only about ${Math.max(1, Math.round(inkWidth / chars))} px wide. Try a single letter for a clearer icon.`,
         fix: applied("firstLetter") ? undefined : "firstLetter",
       });
     }

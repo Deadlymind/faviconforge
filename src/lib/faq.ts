@@ -9,7 +9,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Which files do I get?",
-    a: "favicon.ico with 16, 32 and 48 pixel images, PNG favicons at 16, 32 and 48 pixels, apple-touch-icon.png at 180 pixels, icon-192.png and icon-512.png for installed web apps, maskable versions of both, site.webmanifest, a head.html snippet and, when your design is vector or text, favicon.svg. You can download everything as a ZIP or take single files.",
+    a: "You get favicon.ico with 16, 32 and 48 px images, PNGs in those sizes and a 180 px apple-touch-icon.png. For installed apps you get icon-192.png and icon-512.png, each with a maskable version. The package includes site.webmanifest and head.html. Text, emoji and SVG designs can also include favicon.svg. Download the ZIP or pick individual files.",
   },
   {
     q: "Do I really need all of those files?",
@@ -29,7 +29,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "When do I get an SVG favicon?",
-    a: "When the design can be described as shapes: text, an emoji or an uploaded SVG. Text is converted to outlines, so the SVG does not depend on any font being installed. A photo or PNG has no vector form, so those designs come without favicon.svg and browsers use the ICO and PNG files instead.",
+    a: "You can include favicon.svg when you use text, an emoji or an SVG image. Characters in the bundled fonts become outlines. Other characters and emoji use the visitor’s system fonts and may look different. For PNG, JPEG or WebP images, browsers use the ICO and PNG files.",
   },
   {
     q: "Can I use an emoji as my favicon?",

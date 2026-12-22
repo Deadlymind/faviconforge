@@ -33,7 +33,7 @@ function Workspace() {
         <div>
           <h1 className="font-heading text-4xl leading-none font-black tracking-wide sm:text-5xl">Favicon generator</h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            Design the icon on the left. Every file updates as you go, and nothing leaves this browser tab.
+            Design your icon and the files update as you go. Everything stays in this browser tab.
           </p>
         </div>
         <Button
