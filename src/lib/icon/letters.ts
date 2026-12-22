@@ -17,9 +17,9 @@ export function isEmoji(letter: string): boolean {
   return /\p{Emoji}/u.test(letter) && (letter.codePointAt(0) ?? 0) >= 0x2600;
 }
 
-/** What somebody typed into the one field on the home page: the newest emoji, or up to three letters. */
-export function readTyped(value: string): { emoji: string } | { text: string } {
+/** What somebody typed into the one field on the home page: the newest emoji, or up to three letters. `cut` says that there were more. */
+export function readTyped(value: string): { typed: { emoji: string } | { text: string }; cut: boolean } {
   const letters = graphemes(value);
   const emoji = letters.findLast(isEmoji);
-  return emoji ? { emoji } : { text: letters.slice(0, 3).join("") };
+  return emoji ? { typed: { emoji }, cut: false } : { typed: { text: letters.slice(0, 3).join("") }, cut: letters.length > 3 };
 }

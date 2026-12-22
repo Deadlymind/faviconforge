@@ -3,22 +3,24 @@ import { CircleCheck, Copy, Download, FileCode2, FileImage, Lightbulb, TriangleA
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { firstFiles } from "@/components/home/first";
 import { t } from "@/i18n";
-import { copy, readableSize, save } from "@/kit";
+import { copy, readableSize } from "@/kit";
 import { useSay } from "@/lib/hooks";
-import { checkPackage } from "@/lib/icon/checks";
 import type { PackageFile } from "@/lib/icon/package";
-import { buildInlineSnippet, buildManifest, buildNextSitesSnippet, buildNextSnippet, buildSitesSnippet, fileGroups, FILES, siteName } from "@/lib/icon/snippets";
+import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextSitesSnippet, buildNextSnippet, buildSitesSnippet, fileGroups, FILES, siteName } from "@/lib/icon/snippets";
 import { siteNames } from "@/lib/icon/marks";
 import type { WebAppSettings } from "@/lib/icon/types";
 import { useDesk } from "./desk-context";
 import { Choices, ColourField, Toggle } from "./fields";
+import { SendIcon } from "./send-icon";
 
-type Row = { name: string; purpose: string; picture: boolean; size: number; file: PackageFile | null };
+type Row = { name: string; path: string; purpose: string; picture: boolean; size: number };
+const rowOf = ({ name, path, purpose, mime, bytes }: PackageFile): Row => ({ name, path, purpose, picture: mime.startsWith("image/"), size: bytes.length });
 const total = (files: readonly PackageFile[]): number => files.reduce((sum, { bytes }) => sum + bytes.length, 0);
 
 function FileRow({ row }: { row: Row }) {
+  const { built } = useDesk();
   const say = useSay();
-  const { name, purpose, picture, size, file } = row;
+  const { name, path, purpose, picture, size } = row;
   const Icon = picture ? FileImage : FileCode2;
   return (
     <li>
@@ -29,7 +31,7 @@ function FileRow({ row }: { row: Row }) {
       <span className="file-size numbers" data-user-content="">
         {readableSize(size)}
       </span>
-      <button type="button" className="icon-button" disabled={!file} aria-label={say("Download {name}", { name })} title={say("Download {name}", { name })} onClick={() => file && save(new Blob([new Uint8Array(file.bytes)], { type: file.mime }), file.name)}>
+      <button type="button" className="icon-button" aria-label={say("Download {name}", { name })} title={say("Download {name}", { name })} onClick={() => void built.downloadFile(path)}>
         <Download size={18} aria-hidden="true" />
       </button>
       <span className="file-use">{purpose}</span>
@@ -37,35 +39,52 @@ function FileRow({ row }: { row: Row }) {
   );
 }
 
-function Files() {
-  const { work, drawing, built } = useDesk();
+/** What was found in the finished files. */
+function PackageChecks() {
+  const { built, findings } = useDesk();
   const say = useSay();
-  const { pkg, current, failed } = built;
-  const sheet = drawing?.sheet;
-  const checks = useMemo(() => (pkg && sheet ? checkPackage(pkg, work, sheet, drawing?.assets.fontFailed ?? false) : []), [pkg, sheet, work, drawing]);
-  const rows: { group: string; rows: Row[] }[] = pkg
-    ? fileGroups.map((group) => ({ group, rows: pkg.files.filter((file) => file.group === group && !file.site).map((file) => ({ name: file.name, purpose: file.purpose, picture: file.mime.startsWith("image/"), size: file.bytes.length, file })) }))
-    : [{ group: "", rows: firstFiles.map((file) => ({ ...file, file: null })) }];
-  if (failed) {
+  const checks = findings.files;
+  if (built.failed) {
     return (
       <p className="alert" role="alert">
         The files could not be generated. Change something in the design, or reload the page: your work is kept.
       </p>
     );
   }
+  if (!checks) return <p className="checks quiet">Checking the files…</p>;
+  return (
+    <ul className="checks" aria-label="Checks of the package">
+      {checks.map(({ id, state, text, detail, values }) => (
+        <li key={id} data-state={state}>
+          {state === "good" ? <CircleCheck size={17} aria-hidden="true" /> : state === "warn" ? <TriangleAlert size={17} aria-hidden="true" /> : <Lightbulb size={17} aria-hidden="true" />}
+          <div>
+            <span>{text}</span>
+            {detail ? <p translate="no">{say(detail, values)}</p> : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The same on a phone, where the check of the small icon and the list of the files are not on one page. */
+export function FileChecks() {
+  return (
+    <section className="file-checks" aria-labelledby="file-checks">
+      <h2 id="file-checks">The finished files</h2>
+      <PackageChecks />
+    </section>
+  );
+}
+
+function Files() {
+  const { built } = useDesk();
+  const say = useSay();
+  const { pkg, current, download, busy } = built;
+  const rows: { group: string; rows: Row[] }[] = pkg ? fileGroups.map((group) => ({ group, rows: pkg.files.filter((file) => file.group === group && !file.site).map(rowOf) })) : [{ group: "", rows: firstFiles.map((file) => ({ ...file, path: file.name })) }];
   return (
     <div className="files" data-current={current || undefined}>
-      <ul className="checks" aria-label="Checks of the package">
-        {checks.map(({ id, state, text, detail, values }) => (
-          <li key={id} data-state={state}>
-            {state === "good" ? <CircleCheck size={17} aria-hidden="true" /> : state === "warn" ? <TriangleAlert size={17} aria-hidden="true" /> : <Lightbulb size={17} aria-hidden="true" />}
-            <div>
-              <span>{text}</span>
-              {detail ? <p translate="no">{say(detail, values)}</p> : null}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <PackageChecks />
       {rows.map(({ group, rows: list }) => (
         <div key={group} className="file-group">
           {group ? <h3>{group}</h3> : null}
@@ -88,12 +107,19 @@ function Files() {
             </summary>
             <ul>
               {files.map((file) => (
-                <FileRow key={file.path} row={{ name: file.name, purpose: file.purpose, picture: true, size: file.bytes.length, file }} />
+                <FileRow key={file.path} row={rowOf(file)} />
               ))}
             </ul>
           </details>
         );
       })}
+      {/* On a phone the row at the top has no room for these. */}
+      <div className="files-more">
+        <button type="button" className="btn" disabled={busy} onClick={() => void download("next")}>
+          ZIP for Next.js
+        </button>
+        <SendIcon className="btn" />
+      </div>
     </div>
   );
 }
@@ -106,8 +132,9 @@ const displays: readonly { value: WebAppSettings["display"]; label: string }[] =
 ];
 
 function Site() {
-  const { work, changeApp } = useDesk();
+  const { work, changeApp, support } = useDesk();
   const { app } = work;
+  const vector = work.design.dark.enabled ? "The dark version is in this file only. Without it everybody sees the light one." : "A vector icon that stays sharp at any size. Modern browsers prefer it over favicon.ico.";
   return (
     <div className="site-form">
       <label className="stack">
@@ -135,7 +162,13 @@ function Site() {
           ))}
         </select>
       </label>
-      <Toggle label="Include favicon.svg" checked={app.includeSvg} onChange={(on) => changeApp({ includeSvg: on })} hint="A vector icon that stays sharp at any size. Modern browsers prefer it over favicon.ico." />
+      <Toggle
+        label="Include favicon.svg"
+        checked={app.includeSvg && !support.reason}
+        disabled={Boolean(support.reason)}
+        onChange={(on) => changeApp({ includeSvg: on })}
+        hint={support.reason ?? vector}
+      />
     </div>
   );
 }
@@ -160,7 +193,7 @@ function Code() {
       const file = pkg.files.find(({ path }) => path === (pkg.hasSvg ? FILES.svg : FILES.png32));
       return file ? buildInlineSnippet(file) : "";
     }
-    return `${pkg.html}${pkg.sites.length ? `\n${buildSitesSnippet(pkg.sites)}` : ""}`;
+    return `${buildHtmlSnippet(work.app, pkg.hasSvg)}${pkg.sites.length ? `\n${buildSitesSnippet(pkg.sites)}` : ""}`;
   }, [pkg, kind, work.app]);
   return (
     <div className="code">

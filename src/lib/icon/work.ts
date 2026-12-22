@@ -28,7 +28,7 @@ const words = (value: unknown, most: number, fallback: string): string => (typeo
 const colour = (value: unknown, fallback: string): string => (typeof value === "string" ? (normalizeHex(value) ?? fallback) : fallback);
 const between = (value: unknown, [low, high]: readonly [number, number], fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback);
 
-export function readDesign(value: unknown): IconDesign {
+function readDesign(value: unknown): IconDesign {
   const from = record(value);
   const base = defaultDesign;
   const small = record(from.small);
@@ -84,7 +84,7 @@ export function readDesign(value: unknown): IconDesign {
   };
 }
 
-export function readApp(value: unknown): WebAppSettings {
+function readApp(value: unknown): WebAppSettings {
   const from = record(value);
   const base = defaultWebApp;
   return {
@@ -117,6 +117,12 @@ const beginning = JSON.stringify(checked(emptyWork));
 export function readWork(value: unknown): Work {
   const work = checked(value);
   return !work.picture && JSON.stringify(work) === beginning ? emptyWork : work;
+}
+
+/** The same icon, whatever objects it is made of. The details of the site do not count. */
+export function sameIcon(a: Work, b: Work): boolean {
+  const told = ({ design, touches, picture }: Work) => JSON.stringify([readDesign(design), touches, picture?.name, picture?.blob.size]);
+  return a === b || told(a) === told(b);
 }
 
 /* ------------------------------------------------------------ design file */

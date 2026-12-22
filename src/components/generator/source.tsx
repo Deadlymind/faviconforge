@@ -3,7 +3,7 @@ import { ImageUp, RefreshCw, Trash2 } from "lucide-react";
 import { type ChangeEvent, type CompositionEvent, useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { fontChoices, getFontChoice, resolveWeight } from "@/lib/icon/fonts";
-import { graphemes, isEmoji } from "@/lib/icon/letters";
+import { countGraphemes, graphemes, isEmoji } from "@/lib/icon/letters";
 import type { SourceKind } from "@/lib/icon/types";
 import { mostLetters } from "@/lib/icon/work";
 import { useDesk } from "./desk-context";
@@ -48,7 +48,7 @@ function Letters() {
         <span className="label">Text</span>
         <input {...field} className="field typed-letters" autoComplete="off" spellCheck={false} data-user-content="" />
       </label>
-      <p className="hint">One or two characters stay readable in a browser tab.</p>
+      <p className="hint">{countGraphemes(text) < mostLetters ? "One or two characters stay readable in a browser tab." : "Six characters are the most an icon takes."}</p>
       <label className="stack">
         <span className="label">Font</span>
         <select className="field" value={fontId} onChange={(event) => change({ fontId: event.currentTarget.value, fontWeight: resolveWeight(event.currentTarget.value, fontWeight) })}>

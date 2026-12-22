@@ -4,6 +4,7 @@ import type { Sheet } from "@/lib/icon/sheet";
 import type { IconDesign, WebAppSettings, Work } from "@/lib/icon/types";
 import type { Built } from "@/lib/use-package";
 import type { Drawing } from "@/lib/use-sheet";
+import type { Findings } from "./findings";
 
 /** What the stage shows. */
 export type View = "16" | "32" | "large" | "browser" | "phones";
@@ -23,9 +24,12 @@ export interface Desk {
   work: Work;
   history: History<Work>;
   drawing: Drawing | null;
-  /** The icon in the colours for a dark theme, when it has some. */
+  /** The icon in the colours for a dark theme, when somebody will ever see them. */
   night: Sheet | null;
+  /** Whether the package gets a favicon.svg. The reason says why this icon cannot have one. */
+  support: { available: boolean; reason: string | null };
   built: Built;
+  findings: Findings;
   view: View;
   show: (view: View) => void;
   brush: Brush;

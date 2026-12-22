@@ -1,11 +1,14 @@
 // From dropped files to pictures: ZIPs are unpacked, and every picture can be had as a canvas.
-import { loadPicture } from "./assets";
-import type { Found, GivenFile } from "./inspect";
+import { kindOf, loadPicture } from "./assets";
+import { type Found, type GivenFile, inspect, type Report, type Seen } from "./inspect";
 import { canvasImageData, context, createCanvas } from "./render";
+import type { Work } from "./types";
+import { designFile, designFolder, unpackWork } from "./work";
 
 const mostBytes = 60_000_000;
 /** Files that have to do with icons. Everything else in a ZIP stays packed. */
 const wanted = /\.(ico|cur|png|svg|jpe?g|gif|webp|avif|bmp|webmanifest|json|html?|txt)$/i;
+const torn = "The ZIP file is damaged or not complete.";
 const isZip = (bytes: Uint8Array): boolean => bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 
 /** Reads the files, with everything that lies in ZIPs. Throws with a sentence for people. */
@@ -31,10 +34,28 @@ export async function openFiles(files: readonly File[]): Promise<GivenFile[]> {
       });
       for (const [name, content] of Object.entries(inside)) opened.push({ name, bytes: new Uint8Array(content) });
     } catch {
-      throw new Error("The ZIP file is damaged or not complete.");
+      throw new Error(torn);
     }
   }
   return opened;
+}
+
+/**
+ * The design in a ZIP that was made here, or null when there is none. Somebody may have packed the folder
+ * again, one level deeper. Throws with a sentence for people when the ZIP is damaged.
+ */
+export async function designIn(file: File): Promise<Work | null> {
+  if ((await kindOf(file, file.name)) !== "zip") return null;
+  const { unzipSync } = await import("fflate");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let inside: [string, Uint8Array][];
+  try {
+    inside = Object.entries(unzipSync(bytes, { filter: ({ name, originalSize }) => `/${name}`.includes(`/${designFolder}`) && originalSize < mostBytes }));
+  } catch {
+    throw new Error(torn);
+  }
+  const root = inside.find(([name]) => `/${name}`.endsWith(`/${designFile}`))?.[0].slice(0, -designFile.length) ?? "";
+  return unpackWork(new Map(inside.filter(([name]) => name.startsWith(root)).map(([name, content]) => [name.slice(root.length), new Uint8Array(content)])));
 }
 
 const drawn = new WeakMap<Found, Promise<HTMLCanvasElement>>();
@@ -68,6 +89,30 @@ export function canvasOf(found: Found): Promise<HTMLCanvasElement> {
     drawn.set(found, pending);
   }
   return pending;
+}
+
+/** Looks into the files, and draws every picture in them once: the head of a file can be fine and the rest of it torn off. */
+export async function lookInto(files: readonly GivenFile[]): Promise<Report> {
+  const promised = inspect(files);
+  const seen = new Map<string, Seen>();
+  const canvases = new Map<string, Promise<HTMLCanvasElement>>();
+  for (const found of promised.pictures) {
+    if (!found.blob || found.broken) continue;
+    const pending = canvasOf(found);
+    canvases.set(found.id, pending);
+    try {
+      const { width, height } = await pending;
+      if (found.kind !== "svg") seen.set(found.id, { width, height });
+    } catch {
+      seen.set(found.id, "nothing");
+    }
+  }
+  const report = inspect(files, seen);
+  for (const found of report.pictures) {
+    const canvas = canvases.get(found.id);
+    if (canvas) drawn.set(found, canvas);
+  }
+  return report;
 }
 
 export const pixelsOf = async (found: Found): Promise<Uint8ClampedArray<ArrayBuffer>> => canvasImageData(await canvasOf(found)).data as Uint8ClampedArray<ArrayBuffer>;

@@ -31,6 +31,9 @@ export function Peek() {
 }
 
 export function PhoneNav({ pane, onPane }: { pane: Pane; onPane: (pane: Pane) => void }) {
+  const { small, files } = useDesk().findings;
+  // The check is out of sight here, so its tab says when there is something to look at.
+  const wrong = !small.readable || Boolean(files?.some(({ state }) => state === "warn"));
   return (
     <div className="phone-nav">
       <nav aria-label="Workspace">
@@ -46,6 +49,11 @@ export function PhoneNav({ pane, onPane }: { pane: Pane; onPane: (pane: Pane) =>
           >
             <PixelIcon name={icon} size={24} />
             {title}
+            {id === "check" && wrong ? (
+              <span className="nav-flag">
+                <span className="unseen">Something needs your attention</span>
+              </span>
+            ) : null}
           </button>
         ))}
       </nav>

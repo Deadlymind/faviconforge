@@ -6,9 +6,9 @@ import { buildMips, createCanvas, context, makeEmojiSprite, markFont, type Rende
 import type { IconLook, ImageAsset, Picture } from "./types";
 
 export const pictureTypes = ".svg,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.ico,image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,image/x-icon,image/vnd.microsoft.icon";
-export const maxPictureBytes = 25 * 1024 * 1024;
+const maxPictureBytes = 25 * 1024 * 1024;
 
-export type FileKind = "svg" | "ico" | "raster" | "zip";
+type FileKind = "svg" | "ico" | "raster" | "zip";
 
 /** Goes by the first bytes: a name can say anything. */
 export async function kindOf(file: Blob, name: string): Promise<FileKind | null> {
@@ -48,7 +48,7 @@ const elsewhere = /^\s*(https?:)?\/\//i;
  * Parse an uploaded SVG, strip anything executable, and give the root explicit
  * pixel dimensions so every browser can rasterise it on a canvas.
  */
-export function normaliseSvg(source: string): { text: string; width: number; height: number; outside: boolean; liveText: boolean } {
+function normaliseSvg(source: string): { text: string; width: number; height: number; outside: boolean; liveText: boolean } {
   const doc = new DOMParser().parseFromString(source, "image/svg+xml");
   const root = doc.documentElement;
   if (!root || root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {

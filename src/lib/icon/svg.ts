@@ -34,38 +34,43 @@ const tint = (id: string, colour: string): string => `<filter id="${id}" color-i
 
 const place = ({ k, x, y }: Placed["at"], css = false): string => (css ? `translate(${n(x)}px,${n(y)}px) scale(${n(k, 5)})` : `translate(${n(x)} ${n(y)}) scale(${n(k, 5)})`);
 
+type Painter = (paint: Readonly<Record<string, string>>) => string;
+/** Colours as attributes. Next to a picture with rules of its own they go where such a rule cannot reach them. */
+const painter = (ruled: boolean): Painter =>
+  ruled
+    ? (paint) => ` style="${Object.entries(paint).map(([name, value]) => `${name}:${esc(value)}`).join(";")}"`
+    : (paint) =>
+        Object.entries(paint)
+          .map(([name, value]) => ` ${name}="${esc(value)}"`)
+          .join("");
+
 /** The whole icon as its pixels, for a version that was painted by hand. */
-function pixelFace(sheet: Sheet, size: 16 | 32, name: string): string {
-  const paths = runsOf(sheet.data("tab", size), size).map(({ colour, d }) => `<path fill="${cssColour(colour)}" d="${d}"/>`);
+function pixelFace(sheet: Sheet, size: 16 | 32, name: string, inked: Painter): string {
+  const paths = runsOf(sheet.data("tab", size), size).map(({ colour, d }) => `<path${inked({ fill: cssColour(colour) })} d="${d}"/>`);
   return `<g class="${name}" display="none" shape-rendering="crispEdges" transform="scale(${SIZE / size})">${paths.join("")}</g>`;
 }
 
-/** How a vector favicon is produced for the current design, if at all. */
-export type SvgSupport = { available: true; note?: string } | { available: false; reason: string };
-
-export function svgSupport(design: IconDesign, assets: RenderAssets): SvgSupport {
+/** Why this design cannot be drawn as a vector, or null when it can. */
+export function whyNoSvg(design: IconDesign, assets: RenderAssets): string | null {
   if (design.source === "image") {
-    if (!assets.image) return { available: false, reason: "Add an image first." };
-    if (!assets.image.isSvg) return { available: false, reason: "A photo or PNG has no vector outline. Upload an SVG, or use text, to get favicon.svg." };
-    return { available: true };
+    if (!assets.image) return "Add an image first.";
+    return assets.image.isSvg ? null : "A photo or PNG has no vector outline. Upload an SVG, or use text, to get favicon.svg.";
   }
-  if (design.source === "emoji") {
-    if (!assets.emoji) return { available: false, reason: "Pick an emoji first." };
-    return { available: true, note: "Drawn with each device's own emoji font, so it looks slightly different per platform." };
-  }
-  if (!design.text.trim()) return { available: false, reason: "Type a letter first." };
-  return { available: true };
+  if (design.source === "emoji") return assets.emoji ? null : "Pick an emoji first.";
+  return design.text.trim() ? null : "Type a letter first.";
 }
 
 /** Build favicon.svg, or null when the source has no vector form. `dark` is the same icon in the colours for a dark theme. */
 export function buildSvg(sheet: Sheet, dark: Sheet | null): string | null {
   const { look, assets, mark } = sheet;
   const { design, touches } = look;
-  if (!svgSupport(design, assets).available) return null;
+  if (whyNoSvg(design, assets)) return null;
   const layout = sheet.layout("app", SIZE);
   const standard = contentOf(layout, design, assets, SIZE);
   if (!standard) return null;
 
+  const ruled = assets.image?.svgText?.includes("<style") ?? false;
+  const inked = painter(ruled);
   const defs: string[] = [];
   /** Rules by the condition they apply under, in the order they have to be written. */
   const rules = new Map<string, string[]>();
@@ -100,10 +105,10 @@ export function buildSvg(sheet: Sheet, dark: Sheet | null): string | null {
     const media = size === 16 ? `(max-width:${upTo[16]}px)` : `(min-width:${upTo[16] + 0.01}px) and (max-width:${upTo[32]}px)`;
     if (countTouched(touches[size])) {
       // Painted pixels have fixed colours, so a dark theme needs a face of its own.
-      paintings.push(pixelFace(sheet, size, `ff-p${size}`));
+      paintings.push(pixelFace(sheet, size, `ff-p${size}`, inked));
       rule(media, `.ff-v{display:none}.ff-p${size}{display:inline}`);
       if (dark) {
-        paintings.push(pixelFace(dark, size, `ff-d${size}`));
+        paintings.push(pixelFace(dark, size, `ff-d${size}`, inked));
         rule(`${media} and (prefers-color-scheme:dark)`, `.ff-p${size}{display:none}.ff-d${size}{display:inline}`);
       }
       continue;
@@ -120,7 +125,7 @@ export function buildSvg(sheet: Sheet, dark: Sheet | null): string | null {
     if (layout.border && !small.border) rule(media, ".ff-o{display:none}");
   }
 
-  const border = layout.border ? shapeElement(layout, ` class="ff-o" fill="none" stroke="${esc(layout.border.color)}" stroke-width="${n(layout.border.width * SIZE * 2)}"`) : "";
+  const border = layout.border ? shapeElement(layout, ` class="ff-o"${inked({ fill: "none", stroke: layout.border.color, "stroke-width": n(layout.border.width * SIZE * 2) })}`) : "";
   const inside = `${ground}${marks.join("")}${border}`;
   let body = clipped ? `<g clip-path="url(#ff-clip)">${inside}</g>` : inside;
 
@@ -129,14 +134,14 @@ export function buildSvg(sheet: Sheet, dark: Sheet | null): string | null {
     const font = assets.fonts.get(markFont);
     const letters = font ? placeMarkLetters(shape, mark.letter, font) : null;
     const cut = shape === "bar" || (shape === "corner" && layout.shape !== "circle");
-    const drawn = `<g transform="scale(${SIZE / 16})"><path fill="${esc(mark.color)}" d="${markPaths[shape]}"/>${letters ? `<path class="ff-n" fill="${readableOn(mark.color)}" transform="translate(${n(letters.tx, 3)} ${n(letters.ty, 3)}) scale(${n(letters.k, 6)})" d="${letters.d}"/>` : ""}</g>`;
+    const drawn = `<g transform="scale(${SIZE / 16})"><path${inked({ fill: mark.color })} d="${markPaths[shape]}"/>${letters ? `<path class="ff-n"${inked({ fill: readableOn(mark.color) })} transform="translate(${n(letters.tx, 3)} ${n(letters.ty, 3)}) scale(${n(letters.k, 6)})" d="${letters.d}"/>` : ""}</g>`;
     if (letters) rule(`(max-width:${letterFrom - 1}px)`, ".ff-n{display:none}");
     body += cut && clipped ? `<g clip-path="url(#ff-clip)">${drawn}</g>` : drawn;
   }
   if (paintings.length) body = `<g class="ff-v">${body}</g>${paintings.join("")}`;
 
   // A picture that brings rules of its own must not recolour the background.
-  if (assets.image?.svgText?.includes("<style") && hasGround) rule("", `.ff-b{fill:${fillOf(design, "ff-bg")}}`);
+  if (ruled && hasGround) rule("", `.ff-b{fill:${fillOf(design, "ff-bg")}}`);
   const style = [...rules]
     .sort(([a], [b]) => Number(a !== "") - Number(b !== ""))
     .map(([media, css]) => (media ? `@media ${media}{${css.join("")}}` : css.join("")))

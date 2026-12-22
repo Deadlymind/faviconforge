@@ -1,10 +1,10 @@
 "use client";
 import { CircleCheck, Lightbulb, TriangleAlert, Wrench } from "lucide-react";
 import { useMemo } from "react";
-import { FirstIcon, firstCheck } from "@/components/home/first";
+import { FirstIcon } from "@/components/home/first";
 import { Drawn } from "@/components/places/drawn";
 import { useDense, useSay } from "@/lib/hooks";
-import { analyzeCrispness, type Fix, withFixes } from "@/lib/icon/analyze";
+import { type Fix, withFixes } from "@/lib/icon/analyze";
 import { makeSheet, type Sheet } from "@/lib/icon/sheet";
 import { siteName } from "@/lib/icon/snippets";
 import { useDesk } from "./desk-context";
@@ -30,10 +30,10 @@ function Strip({ theme, sheet, name }: { theme: "light" | "dark"; sheet: Sheet |
 
 /** The 16 px check: what most people will ever see of the icon, and what to do about it. */
 export function Check() {
-  const { work, history, drawing, night } = useDesk();
+  const { work, history, drawing, night, findings } = useDesk();
   const say = useSay();
   const sheet = drawing?.sheet;
-  const found = useMemo(() => (sheet ? analyzeCrispness(sheet) : firstCheck), [sheet]);
+  const found = findings.small;
   const { design } = work;
   const { suggested } = found;
   // Before and after, side by side: what the fixes would make of it, or what they have made.

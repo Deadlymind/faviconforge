@@ -10,7 +10,7 @@ export const SYSTEM_FONT_STACK = `system-ui, -apple-system, "Segoe UI", Roboto, 
 export const EMOJI_FONT_STACK = `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
 
 /** A tightly measured rendering of an emoji, reused for every size. */
-export interface EmojiSprite {
+interface EmojiSprite {
   emoji: string;
   canvas: HTMLCanvasElement;
   /** Ink bounding box inside `canvas`. */
@@ -31,8 +31,6 @@ export interface RenderAssets {
   emoji: EmojiSprite | null;
 }
 
-export const emptyAssets: RenderAssets = { fonts: new Map(), image: null, emoji: null };
-
 /** The font of the letters on the marks for test sites. */
 export const markFont = fontKey("inter", 900);
 
@@ -51,7 +49,7 @@ export function context(canvas: HTMLCanvasElement, willRead = false): CanvasRend
 
 /* ------------------------------------------------------------------ shape */
 
-export function shapePath(size: number, shape: Layout["shape"], radius: number): Path2D {
+function shapePath(size: number, shape: Layout["shape"], radius: number): Path2D {
   const path = new Path2D();
   if (shape === "circle") {
     path.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
@@ -73,7 +71,7 @@ export function shapePath(size: number, shape: Layout["shape"], radius: number):
 
 /* ------------------------------------------------------------------- text */
 
-export interface TextOutline {
+interface TextOutline {
   /** SVG path data at a font size of 1000 units, baseline at y = 0. */
   d: string;
   x1: number;
@@ -85,7 +83,7 @@ export interface TextOutline {
 const outlineCache = new Map<string, TextOutline | null>();
 
 /** Outline of `text` in `font`, or null when the font lacks a glyph (or the text is empty). */
-export function textOutline(font: Font, key: string, text: string): TextOutline | null {
+function textOutline(font: Font, key: string, text: string): TextOutline | null {
   const cacheKey = `${key}\u0000${text}`;
   const cached = outlineCache.get(cacheKey);
   if (cached !== undefined) return cached;
@@ -109,7 +107,7 @@ export function letterOutline(layout: Layout, design: IconDesign, assets: Render
   return font ? textOutline(font, key, layout.text) : null;
 }
 
-export interface TextMetricsBox {
+interface TextMetricsBox {
   left: number;
   right: number;
   ascent: number;
@@ -332,14 +330,14 @@ function drawContent(
   ctx.drawImage(beside.canvas, 0, 0);
 }
 
-export interface DrawOptions {
+interface DrawOptions {
   /** Draw only the content: no background, border or shape clipping. */
   contentOnly?: boolean;
   /** The content, drawn before: it is used instead of drawing it again. */
   content?: HTMLCanvasElement;
 }
 
-export function drawIcon(
+function drawIcon(
   ctx: CanvasRenderingContext2D,
   size: number,
   layout: Layout,

@@ -78,6 +78,14 @@ export function hexAt(pixels: ArrayLike<number>, size: number, x: number, y: num
   return pixels[at + 3] === 0 ? "transparent" : `#${[0, 1, 2].map((part) => pixels[at + part].toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** A drawing as the browser shows it at one size, in a light or in a dark theme. `stage` is a page with nothing on it. */
+export async function svgAt(stage: Page, svg: string, scheme: "light" | "dark", size: number): Promise<number[]> {
+  await stage.emulateMedia({ colorScheme: scheme });
+  await stage.setContent(`<html style="color-scheme:${scheme}"><body style="margin:0;background:#777"><img width="${size}" height="${size}" style="display:block" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></body></html>`);
+  await stage.locator("img").evaluate((image) => (image as HTMLImageElement).decode());
+  return pixelsIn(stage, new Uint8Array(await stage.screenshot({ clip: { x: 0, y: 0, width: size, height: size } })));
+}
+
 /** Opens a file with the button or menu entry that asks for one. */
 export async function choose(page: Page, press: () => Promise<void>, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
   const waiting = page.waitForEvent("filechooser");

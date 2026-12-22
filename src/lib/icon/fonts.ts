@@ -1,6 +1,6 @@
 import type { Font } from "opentype.js";
 
-export interface FontChoice {
+interface FontChoice {
   id: string;
   label: string;
   /** Short description shown in the picker. */

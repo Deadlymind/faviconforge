@@ -11,8 +11,8 @@ import type { IconDesign, SmallVariant } from "./types";
 /** A choice in the design that takes care of a problem. */
 export type Fix = "firstLetter" | "noPadding" | "noBorder" | "bolder" | "snap";
 
-export interface Issue {
-  id: "empty" | "chars" | "small" | "thin" | "contrast" | "detail" | "faint" | "border" | "soft";
+interface Issue {
+  id: "empty" | "chars" | "small" | "thin" | "contrast" | "detail" | "faint" | "border" | "soft" | "night";
   /** "warn" makes the icon hard to read at 16 px; "tip" is worth knowing but not blocking. */
   severity: "warn" | "tip";
   title: string;
@@ -72,9 +72,10 @@ const share = (values: number[], at: number): number => values.sort((a, b) => a 
 
 /**
  * Inspect the 16 px icon that would actually ship (the simplified one when
- * it is switched on) and report what makes it hard to read.
+ * it is switched on) and report what makes it hard to read. `tabs` are the
+ * browser themes in which this version is seen.
  */
-export function analyzeCrispness(sheet: Sheet): Crispness {
+export function analyzeCrispness(sheet: Sheet, tabs: "both" | "light" | "dark" = "both"): Crispness {
   const { design, touches } = sheet.look;
   const layout = sheet.layout("tab", size);
   const issues: Issue[] = [];
@@ -162,8 +163,8 @@ export function analyzeCrispness(sheet: Sheet): Crispness {
   const against = (behind: (cell: number) => Rgb) => share(pixels.map(({ cell, colour }) => contrastRatio(colour, behind(cell))), part);
   let contrast: number;
   if (layout.bg.mode === "transparent") {
-    const onLight = against(() => lightTab);
-    const onDark = against(() => darkTab);
+    const onLight = tabs === "dark" ? 21 : against(() => lightTab);
+    const onDark = tabs === "light" ? 21 : against(() => darkTab);
     contrast = Math.min(onLight, onDark);
     if (contrast < 1.7) {
       issues.push({

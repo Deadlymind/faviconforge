@@ -3,7 +3,7 @@
 // No DOM in here: pictures packed as PNG, SVG and the like are decoded by the page afterwards.
 import { decodeIco, readPngHead } from "./ico";
 
-export type PictureKind = "ico" | "png" | "svg" | "jpeg" | "gif" | "webp" | "avif" | "bmp";
+type PictureKind = "ico" | "png" | "svg" | "jpeg" | "gif" | "webp" | "avif" | "bmp";
 
 export interface Found {
   id: string;
@@ -26,8 +26,8 @@ export interface Found {
   said?: { width: number; height: number };
 }
 
-export type NeedId = "16" | "32" | "48" | "180" | "192" | "512" | "maskable" | "svg";
-export interface Need {
+type NeedId = "16" | "32" | "48" | "180" | "192" | "512" | "maskable" | "svg";
+interface Need {
   id: NeedId;
   /** What it is for. */
   title: string;
@@ -35,7 +35,7 @@ export interface Need {
   found: Found | null;
 }
 
-export interface Problem {
+interface Problem {
   id: string;
   title: string;
   detail: string;
@@ -58,6 +58,13 @@ export interface GivenFile {
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const ascii = (bytes: Uint8Array, from: number, to: number): string => String.fromCharCode(...bytes.subarray(from, to));
 
+/** Whether a PNG is there to its last part. Browsers draw the first half of a torn one and say nothing. */
+function isWhole(png: Uint8Array): boolean {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  for (let at = 8; at + 12 <= png.length; at += 12 + view.getUint32(at)) if (ascii(png, at + 4, at + 8) === "IEND") return true;
+  return false;
+}
+
 /** Width and height of a JPEG, from the first frame header. */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } | null {
   for (let at = 2; at + 9 < bytes.length; ) {
@@ -78,6 +85,9 @@ function svgSize(text: string): { width: number; height: number } {
   return { width: side("width"), height: side("height") };
 }
 
+/** What the browser saw when it drew a picture. */
+export type Seen = { width: number; height: number } | "nothing";
+
 const types: Record<Exclude<PictureKind, "ico">, string> = { png: "image/png", svg: "image/svg+xml", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp" };
 
 /** What kind of picture this is, by its first bytes. */
@@ -95,7 +105,7 @@ export function pictureKind({ name, bytes }: GivenFile): PictureKind | null {
 }
 
 /** Everything drawable in one file. */
-export function picturesIn(file: GivenFile): Found[] {
+function picturesIn(file: GivenFile): Found[] {
   const kind = pictureKind(file);
   const { name, bytes } = file;
   if (!kind) return [];
@@ -119,7 +129,7 @@ export function picturesIn(file: GivenFile): Found[] {
   const size =
     head ??
     (kind === "jpeg" ? jpegSize(bytes) : kind === "gif" ? { width: bytes[6] + bytes[7] * 256, height: bytes[8] + bytes[9] * 256 } : kind === "svg" ? svgSize(new TextDecoder().decode(bytes)) : null) ?? { width: 0, height: 0 };
-  return [{ id: name, file: name, kind, width: size.width, height: size.height, ...(head ? { bits: head.bits, ...(head.colours ? { colours: head.colours } : {}) } : {}), bytes: bytes.length, blob: new Blob([bytes], { type: types[kind] }) }];
+  return [{ id: name, file: name, kind, width: size.width, height: size.height, ...(head ? { bits: head.bits, ...(head.colours ? { colours: head.colours } : {}) } : {}), ...(kind === "png" && !isWhole(bytes) ? { broken: true } : {}), bytes: bytes.length, blob: new Blob([bytes], { type: types[kind] }) }];
 }
 
 interface ManifestIcon {
@@ -144,7 +154,8 @@ export const readTags = (html: string): string[] => [...html.matchAll(/<link\b[^
 
 const square = ({ width, height }: Found, side: number) => width === side && height === side;
 
-export function inspect(files: readonly GivenFile[]): Report {
+/** `seen` has what became of the pictures when they were drawn, by their ids. Heads of files promise more than there is. */
+export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, Seen> = new Map()): Report {
   const pictures: Found[] = [];
   const problems: Problem[] = [];
   const others: string[] = [];
@@ -159,6 +170,10 @@ export function inspect(files: readonly GivenFile[]): Report {
       problems.push({ id: `broken ${file.name}`, title: "{file} is damaged", detail: "Its table of contents cannot be read. Browsers will show nothing.", values: { file: nameOf(file.name) } });
       continue;
     }
+    found = found.map((picture) => {
+      const drawn = seen.get(picture.id);
+      return !drawn ? picture : drawn === "nothing" ? { ...picture, broken: true } : { ...picture, ...drawn };
+    });
     pictures.push(...found);
     if (found.length) {
       const name = nameOf(file.name);
@@ -167,7 +182,7 @@ export function inspect(files: readonly GivenFile[]): Report {
       if (kind === "ico" && file.bytes.length > 120_000) problems.push({ id: `heavy ${file.name}`, title: "{file} is heavy", detail: "It weighs {size} KB, and many browsers load it on the first visit. The large pictures do not belong in it.", values: { file: name, size: Math.round(file.bytes.length / 1000) } });
       const wanted = /(\d{2,4})x(\d{2,4})/.exec(name);
       const [first] = found;
-      if (wanted && kind !== "ico" && first.width && (Number(wanted[1]) !== first.width || Number(wanted[2]) !== first.height)) problems.push({ id: `size ${file.name}`, title: "{file} has another size than its name", detail: "The picture is {width} × {height} px.", values: { file: name, width: first.width, height: first.height } });
+      if (wanted && kind !== "ico" && !first.broken && first.width && (Number(wanted[1]) !== first.width || Number(wanted[2]) !== first.height)) problems.push({ id: `size ${file.name}`, title: "{file} has another size than its name", detail: "The picture is {width} × {height} px.", values: { file: name, width: first.width, height: first.height } });
       continue;
     }
     const text = /\.(webmanifest|json|html?|txt)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : "";
@@ -205,8 +220,8 @@ export function inspect(files: readonly GivenFile[]): Report {
 
   for (const picture of pictures) {
     const values = { file: nameOf(picture.file), width: picture.width, height: picture.height };
-    if (picture.broken) problems.push({ id: `cut ${picture.id}`, title: "A picture in {file} is damaged", detail: "The {width} × {height} px picture ends too early or has an unknown format.", values });
-    else if (picture.width !== picture.height && picture.kind !== "svg") problems.push({ id: `square ${picture.id}`, title: "A picture in {file} is not square", detail: "It is {width} × {height} px. Browsers squeeze it or leave a gap.", values });
+    if (picture.broken) problems.push({ id: `cut ${picture.id}`, title: "A picture in {file} is damaged", detail: picture.width ? "The {width} × {height} px picture ends too early or has an unknown format." : "This browser cannot draw it.", values });
+    else if (picture.width !== picture.height) problems.push({ id: `square ${picture.id}`, title: "A picture in {file} is not square", detail: "It is {width} × {height} px. Browsers squeeze it or leave a gap.", values });
     if (picture.said && !picture.broken) problems.push({ id: `said ${picture.id}`, title: "{file} gives a wrong size", detail: "Its table of contents says {a} × {b} px, the picture is {width} × {height} px. Browsers may pick the wrong one.", values: { ...values, a: picture.said.width, b: picture.said.height } });
   }
   const poor = pictures.filter(({ kind, bits, broken }) => kind === "ico" && !broken && bits !== undefined && bits <= 8);

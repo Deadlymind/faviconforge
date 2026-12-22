@@ -28,8 +28,6 @@ export interface IconPackage {
   hasSvg: boolean;
   /** The test sites that have a set of their own. */
   sites: SiteMark["id"][];
-  /** Markup for the <head> of a plain HTML page. */
-  html: string;
 }
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -75,7 +73,6 @@ export async function buildPackage(work: Work, assets: RenderAssets): Promise<Ic
     ],
     hasSvg,
     sites,
-    html,
   };
 }
 

@@ -7,7 +7,6 @@ export type Touch = number | null;
 export type Touches = readonly Touch[];
 
 export const untouched: Touches = [];
-export const seeThrough: Touch = 0;
 
 export const packed = (r: number, g: number, b: number, a = 255): number => ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
 export const unpacked = (value: number): [number, number, number, number] => [value >>> 24, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];

@@ -1,6 +1,8 @@
 /* Hero: a sentence with a field in it, and the squares that come out of it. */
 .hero {
-  --cell: clamp(28px, round(down, min(100svh - 388px, 40vw) / 16, 1px), 40px);
+  --between: clamp(28px, 6vw - 48px, 56px);
+  /* As large as the window is high, and no wider than what the other two columns leave. */
+  --cell: round(down, min(40px, max(28px, (100svh - 388px) / 16), (100vw - 2 * var(--side) - 692px - 2 * var(--between)) / 16), 1px);
   max-width: 1500px;
   margin-inline: auto;
   padding: clamp(24px, 3.4vh, 44px) var(--side) 72px;
@@ -84,7 +86,7 @@
   display: grid;
   grid-template-columns: auto 512px minmax(180px, 1fr);
   align-items: start;
-  gap: 28px clamp(28px, 3.4vw, 56px);
+  gap: 28px var(--between);
 }
 .squares .board {
   margin: -1px;
@@ -423,7 +425,10 @@
   background: #3a4352;
 }
 
-@media (max-width: 1239px) {
+@media (max-width: 1279px) {
+  .hero {
+    --cell: round(down, min(40px, max(28px, (100svh - 388px) / 16), (100vw - 2 * var(--side) - 180px - var(--between)) / 16), 1px);
+  }
   .squares {
     grid-template-columns: auto minmax(180px, 1fr);
   }

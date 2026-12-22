@@ -31,7 +31,7 @@ type Props = {
 const typedIn = ({ design }: Work): string => (design.source === "emoji" ? design.emoji : design.source === "text" ? design.text : "");
 
 /** The field in the headline. It looks like the icon that is made from it. */
-function Typed({ work, onType, label }: Pick<Props, "work" | "onType"> & { label: string }) {
+function Typed({ work, onType, label }: { work: Work; onType: (value: string) => void; label: string }) {
   // What is in the field while somebody writes: Japanese or Chinese letters take several keys.
   const [raw, setRaw] = useState<string | null>(null);
   const value = raw ?? typedIn(work);
@@ -55,11 +55,11 @@ function Typed({ work, onType, label }: Pick<Props, "work" | "onType"> & { label
             return;
           }
           setRaw(null);
-          onType(readTyped(next));
+          onType(next);
         }}
         onCompositionEnd={(event) => {
           setRaw(null);
-          onType(readTyped(event.currentTarget.value));
+          onType(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
@@ -93,12 +93,23 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
   const painted = countTouched(work.touches[16]);
   const sheet = drawing?.sheet;
   const sharp = dense ? 2 : 1;
+  /** The headline has room for three letters. Whoever typed more is told so. */
+  const [full, setFull] = useState(false);
+  const type = (value: string) => {
+    const { typed, cut } = readTyped(value);
+    setFull(cut);
+    onType(typed);
+  };
+  const stroke = (made: Stroke) => {
+    setFull(false);
+    onStroke(made);
+  };
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-title">
         <h1 id="hero-title" translate="no">
           {before}
-          <Typed work={work} onType={onType} label={say("Letters or an emoji")} />
+          <Typed work={work} onType={type} label={say("Letters or an emoji")} />
           {after}
         </h1>
         <fieldset className="swatches">
@@ -131,10 +142,12 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
       </div>
       <div className="squares">
         <div className="squares-board">
-          <Board size={16} data={sheet?.data("tab", 16) ?? null} first={firstCells} onStroke={onStroke} scrolls label="Your icon, 16 by 16 pixels" hint="Arrow keys move the cursor, the space bar flips a pixel." />
+          <Board size={16} data={sheet?.data("tab", 16) ?? null} first={firstCells} onStroke={stroke} scrolls label="Your icon, 16 by 16 pixels" hint="Arrow keys move the cursor, the space bar flips a pixel." />
           <div className="squares-note">
             <p role="status">
-              {painted ? (
+              {full ? (
+                "Three letters are the most here. The generator takes six."
+              ) : painted ? (
                 <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span>
               ) : changed ? (
                 "The tab at the top wears it now. Click or drag to flip pixels."

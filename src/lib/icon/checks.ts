@@ -17,7 +17,7 @@ export interface Check {
 }
 
 /** The farthest pixel of the mark from the middle of a maskable icon, as a share of its width. */
-export function reachOf(sheet: Sheet): number {
+function reachOf(sheet: Sheet): number {
   const size = 96;
   const { look, assets } = sheet;
   const data = canvasImageData(renderIcon(size, sheet.layout("maskable", size), look.design, assets, { contentOnly: true })).data;

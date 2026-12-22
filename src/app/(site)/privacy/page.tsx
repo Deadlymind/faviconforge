@@ -28,7 +28,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "Cookies and local storage",
     body: [
       "FaviconForge does not use tracking or advertising cookies.",
-      "Your browser remembers your language, your theme and the work in the generator: the design, the painted pixels, your picture and the site details. After the first visit it also keeps a copy of the app itself, so that it opens without a connection.",
+      "Your browser remembers your language, your theme, the icon on the home page and the work in the generator: the design, the painted pixels, your picture and the site details. After the first visit it also keeps a copy of the app itself, so that it opens without a connection.",
     ],
   },
   {

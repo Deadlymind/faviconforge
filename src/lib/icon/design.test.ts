@@ -12,7 +12,7 @@ import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextManifest,
 import { asTouches, markFromPixels, workFrom } from "./take-over";
 import type { Sheet } from "./sheet";
 import { defaultDesign, defaultWebApp } from "./types";
-import { emptyWork, packWork, readAddress, readWork, unpackWork } from "./work";
+import { emptyWork, packWork, readAddress, readWork, sameIcon, unpackWork } from "./work";
 
 describe("layout", () => {
   it("keeps the mark of a maskable icon inside the safe zone, wherever it was moved", () => {
@@ -89,11 +89,12 @@ describe("letters", () => {
   });
 
   it("reads the field on the home page", () => {
-    expect(readTyped("Fox")).toEqual({ text: "Fox" });
-    expect(readTyped("Foxes")).toEqual({ text: "Fox" });
-    expect(readTyped("F🦊")).toEqual({ emoji: "🦊" });
-    expect(readTyped("🦊🐙")).toEqual({ emoji: "🐙" });
-    expect(readTyped("")).toEqual({ text: "" });
+    expect(readTyped("Fox")).toEqual({ typed: { text: "Fox" }, cut: false });
+    // Nothing is left out in silence.
+    expect(readTyped("Foxes")).toEqual({ typed: { text: "Fox" }, cut: true });
+    expect(readTyped("F🦊")).toEqual({ typed: { emoji: "🦊" }, cut: false });
+    expect(readTyped("🦊🐙")).toEqual({ typed: { emoji: "🐙" }, cut: false });
+    expect(readTyped("")).toEqual({ typed: { text: "" }, cut: false });
   });
 });
 
@@ -167,6 +168,16 @@ describe("saved work", () => {
     expect(readWork(stored)).toBe(emptyWork);
     expect(readWork({ ...emptyWork, app: { ...defaultWebApp, name: "Soup" } })).not.toBe(emptyWork);
     expect(readWork({ ...emptyWork, touches: { 16: paint(untouched, 16, [0], 0), 32: untouched } })).not.toBe(emptyWork);
+  });
+
+  it("tells whether two works are the same icon", () => {
+    const work = { ...emptyWork, design: { ...emptyWork.design, text: "K" } };
+    // What was stored and read again is another object, and its site may have another name.
+    const again = readWork({ ...structuredClone(work), app: { name: "Soup of the Day" } });
+    expect(again).not.toBe(work);
+    expect(sameIcon(work, again)).toBe(true);
+    expect(sameIcon(work, emptyWork)).toBe(false);
+    expect(sameIcon(work, { ...work, touches: { ...work.touches, 16: Array.from({ length: 256 }, () => 255) } })).toBe(false);
   });
 
   it("reads letters and colours from the address", () => {

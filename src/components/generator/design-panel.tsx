@@ -133,18 +133,38 @@ function SmallSizes() {
 }
 
 function Night() {
-  const { work, change, show } = useDesk();
+  const { work, history, change, show, support } = useDesk();
   const { dark, source } = work.design;
+  const live = dark.enabled && support.available;
   const set = (next: Partial<IconDesign["dark"]>, label?: string) => change((now) => ({ dark: { ...now.dark, ...next } }), label);
   const enable = (on: boolean) => {
-    change((now) => ({ dark: { ...now.dark, ...(on && nightIsGiven(now) ? nightOf(now) : {}), enabled: on } }));
+    history.set((now) => ({
+      ...now,
+      design: { ...now.design, dark: { ...now.design.dark, ...(on && nightIsGiven(now.design) ? nightOf(now.design) : {}), enabled: on } },
+      // Without this file nobody would see it.
+      app: on ? { ...now.app, includeSvg: true } : now.app,
+    }));
     if (on) show("large");
   };
   const painted = source === "text" || (source === "image" && dark.tint);
   return (
-    <Part title="Dark version" state={dark.enabled ? "On" : "Off"}>
-      <Toggle label="Other colours in dark themes" checked={dark.enabled} onChange={enable} hint="They go into favicon.svg. PNG and ICO files have one look for everybody." />
-      {dark.enabled ? (
+    <Part title="Dark version" state={live ? "On" : "Off"}>
+      <Toggle
+        label="Other colours in dark themes"
+        checked={live}
+        disabled={Boolean(support.reason)}
+        onChange={enable}
+        hint={
+          support.reason ? (
+            <>
+              <span>Only favicon.svg can change with the theme.</span> <span>{support.reason}</span>
+            </>
+          ) : (
+            "They go into favicon.svg. PNG and ICO files have one look for everybody."
+          )
+        }
+      />
+      {live ? (
         <>
           <Choices label="Background" value={dark.bgMode} options={grounds} onChange={(value) => set({ bgMode: value })} />
           {dark.bgMode === "transparent" ? null : <ColourField label={dark.bgMode === "gradient" ? "From" : "Background colour"} value={dark.bgColor} onChange={(value) => set({ bgColor: value }, "night-ground")} />}

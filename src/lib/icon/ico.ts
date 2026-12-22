@@ -7,7 +7,7 @@
  * Read: everything that has ended up in icon files since 1985, with 1, 4, 8, 16, 24 and 32 bits, and PNG.
  */
 
-export interface IcoImage {
+interface IcoImage {
   width: number;
   height: number;
   /** RGBA pixels, top row first, straight (non-premultiplied) alpha. */
@@ -92,7 +92,7 @@ export function encodeIco(images: readonly IcoImage[]): Uint8Array<ArrayBuffer> 
   return bytes;
 }
 
-export interface IcoEntry {
+interface IcoEntry {
   /** The size of the picture itself. The table of contents may say something else. */
   width: number;
   height: number;

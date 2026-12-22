@@ -1,9 +1,11 @@
 // The journeys of FaviconForge in a real browser.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { decodeIco, encodeIco } from "../src/lib/icon/ico";
 import { oldIcon } from "../src/lib/icon/sample";
-import { boardColours, choose, drawLine, filesIn, hexAt, note, open, pictureFile, pictures, pixelsIn, pngSize, save, stretch } from "./app";
+import { boardColours, choose, drawLine, filesIn, hexAt, note, open, pictureFile, pictures, pixelsIn, pngSize, save, stretch, svgAt } from "./app";
 import { nameOf, overflow, settle, sizes } from "./site";
 
 const shot = { type: "jpeg", quality: 82 } as const;
@@ -15,6 +17,8 @@ const more = async (page: Page, entry: string) => {
   await page.getByRole("button", { name: entry }).click();
 };
 const cell = (x: number, y: number): number => y * 16 + x;
+const checksOf = (page: Page) => page.getByRole("list", { name: "Checks of the package" });
+const undoIn = (page: Page) => page.locator("[data-kit]").getByRole("button", { name: "Undo" });
 
 test.describe("home", () => {
   test("is delivered with what the engine draws", async ({ page, browser }) => {
@@ -46,8 +50,47 @@ test.describe("home", () => {
       expect(Math.abs(bytes - zip[name].length) / zip[name].length, `${name}: ${size}, is ${zip[name].length} bytes`).toBeLessThan(0.08);
     }
     await open(page, "/generator/");
-    await expect(page.getByRole("list", { name: "Checks of the package" }).getByRole("listitem")).not.toHaveCount(0);
+    await expect(checksOf(page).getByRole("listitem")).not.toHaveCount(0);
     expect(await page.locator(".check").innerText()).toBe(verdict);
+  });
+
+  test("the icon survives a reload, and one button on the privacy page forgets everything", async ({ page }) => {
+    await open(page, "/");
+    const field = page.getByRole("textbox", { name: "Letters or an emoji" });
+    await field.fill("Kite");
+    await expect(field).toHaveValue("Kit");
+    await expect(page.getByText("Three letters are the most here.")).toBeVisible();
+    await drawLine(page, 16, [8, 0]);
+    await expect(page.getByText("1 pixel painted by you")).toBeVisible();
+    await page.reload();
+    await expect(field).toHaveValue("Kit");
+    await expect(page.getByText("1 pixel painted by you")).toBeVisible();
+    // Another letter takes the painted pixel away, and says so.
+    await field.fill("S");
+    await expect(page.getByText("Removed 1 painted pixel")).toBeVisible();
+    await undoIn(page).click();
+    await expect(field).toHaveValue("Kit");
+    await expect(page.getByText("1 pixel painted by you")).toBeVisible();
+
+    await page.getByRole("link", { name: "Privacy" }).first().click();
+    await expect(page.getByText("The icon you made on the home page")).toBeVisible();
+    await page.getByRole("button", { name: "Delete the saved work" }).click();
+    await expect(page.getByText("There is no work in this browser.")).toBeVisible();
+    await page.getByRole("link", { name: "FaviconForge" }).first().click();
+    await settle(page, 600);
+    await expect(field).toHaveValue("F");
+    await page.reload();
+    await settle(page, 600);
+    await expect(field).toHaveValue("F");
+  });
+
+  test("leads to the one answer that helps with the files", async ({ page }) => {
+    await open(page, "/");
+    await page.getByRole("link", { name: "How do I add the icons to my site?" }).click();
+    await expect(page.getByText("Copy the files to the root folder of your site")).toBeVisible();
+    await expect(page.getByText("A 16 pixel icon has 256 pixels in total.")).toBeHidden();
+    await page.reload();
+    await expect(page.getByText("Copy the files to the root folder of your site")).toBeInViewport();
   });
 
   test("a typed letter changes the icon everywhere, and the browser tab wears it", async ({ page }) => {
@@ -116,6 +159,9 @@ test.describe("generator", () => {
   test("edit, undo, redo, export, reload, open the ZIP again", async ({ page }) => {
     await open(page, "/generator/");
     const start = await boardColours(page);
+    // The colours it has already are no change, so there is nothing to undo.
+    await page.getByRole("button", { name: "Ember" }).click();
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
     await page.getByRole("textbox", { name: "Text", exact: true }).fill("K");
     await page.getByRole("textbox", { name: "Background colour Hex value" }).fill("#0a6c80");
     await expect.poll(async () => (await boardColours(page))[cell(8, 1)]).toBe("#0a6c80");
@@ -169,10 +215,78 @@ test.describe("generator", () => {
     expect(await boardColours(page)).toEqual(start);
 
     // The ZIP brings all of it back.
-    const { readFile } = await import("node:fs/promises");
-    await choose(page, () => more(page, "Open a picture or a ZIP"), { name: "favicons.zip", mimeType: "application/zip", buffer: await readFile(await download.path()) });
+    await choose(page, () => more(page, "Open a picture or a ZIP"), { name: "favicons.zip", mimeType: "application/zip", buffer: readFileSync(await download.path()) });
     await expect(page.getByRole("textbox", { name: "Site name" }).first()).toHaveValue("Soup of the Day");
     await expect.poll(async () => (await boardColours(page)).join()).toBe(painted.join());
+  });
+
+  test("a ZIP that was made here opens its design from every page", async ({ page }) => {
+    await open(page, "/generator/");
+    await page.getByRole("textbox", { name: "Text", exact: true }).fill("Z");
+    await page.getByRole("button", { name: "Moss" }).click();
+    await drawLine(page, 16, [2, 1], [5, 1]);
+    await expect(page.getByText("4 pixels painted by you")).toBeVisible();
+    const made = await boardColours(page);
+    const download = await downloadZip(page);
+    const zip = readFileSync(await download.path());
+    // Packed once more, one folder deeper, as it happens when somebody sends it on.
+    const deeper = Buffer.from(zipSync(Object.fromEntries(Object.entries(await filesIn(download)).map(([name, bytes]) => [`favicons/${name}`, bytes]))));
+    const isBack = async () => {
+      await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("Z");
+      await expect.poll(async () => (await boardColours(page)).join()).toBe(made.join());
+      await more(page, "Start over");
+      await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("F");
+    };
+    await more(page, "Start over");
+    await page.getByRole("link", { name: "FaviconForge" }).first().click();
+    await choose(page, () => page.getByRole("button", { name: "Use a picture" }).click(), { name: "favicons.zip", mimeType: "application/zip", buffer: zip });
+    await expect(page.getByText("Opened the design in favicons.zip")).toBeVisible();
+    await isBack();
+    await page.getByRole("link", { name: "Inspector", exact: true }).first().click();
+    await choose(page, () => page.getByRole("button", { name: "Choose a file" }).click(), { name: "from-a-friend.zip", mimeType: "application/zip", buffer: deeper });
+    await expect(page.getByRole("heading", { name: "Every size is there" })).toBeVisible();
+    await page.getByRole("button", { name: "Go on in the generator" }).click();
+    await isBack();
+  });
+
+  test("a single file is as new as the screen, and a double click is one download", async ({ page }) => {
+    await open(page, "/generator/");
+    await expect(checksOf(page).getByRole("listitem")).not.toHaveCount(0);
+    const saved: string[] = [];
+    page.on("download", (download) => saved.push(download.suggestedFilename()));
+    await page.getByRole("button", { name: "Moss" }).click();
+    const small = await save(page, () => page.getByRole("button", { name: "Download favicon-16x16.png" }).click());
+    expect(hexAt(await pixelsIn(page, new Uint8Array(readFileSync(await small.path()))), 16, 8, 1)).toBe("#2c7a3a");
+    await page.getByRole("button", { name: "Download ZIP" }).dblclick();
+    await settle(page, 1200);
+    expect(saved).toEqual(["favicon-16x16.png", "favicons.zip"]);
+  });
+
+  test("a drawing with rules of its own recolours nothing but itself", async ({ page, browser }) => {
+    await open(page, "/generator/");
+    const green = "#00a040";
+    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>path,rect,circle{fill:${green}}</style><path d="M25 25h50v50H25z"/></svg>`;
+    await choose(page, () => more(page, "Open a picture or a ZIP"), { name: "rules.svg", mimeType: "image/svg+xml", buffer: Buffer.from(drawing) });
+    await expect(page.getByText("rules.svg")).toBeVisible();
+    await page.getByRole("button", { name: "Ink" }).click();
+    await part(page, "Test sites");
+    await page.getByRole("switch", { name: "Mark the icons of test sites" }).click();
+    await drawLine(page, 16, [2, 2], [4, 2]);
+    await expect(page.getByText("3 pixels painted by you")).toBeVisible();
+    const zip = await filesIn(await downloadZip(page));
+    const context = await browser.newContext({ viewport: { width: 700, height: 600 } });
+    const stage = await context.newPage();
+    const plain = await svgAt(stage, read(zip["favicon.svg"]), "light", 512);
+    expect([hexAt(plain, 512, 256, 256), hexAt(plain, 512, 256, 40)]).toEqual([green, "#1a2130"]);
+    const small = await svgAt(stage, read(zip["favicon.svg"]), "light", 16);
+    const png = await pixelsIn(page, zip["favicon-16x16.png"]);
+    expect([3, 8].map((at) => hexAt(small, 16, at, at === 3 ? 2 : 8))).toEqual([hexAt(png, 16, 3, 2), green]);
+    // The mark of a test site keeps its colour too.
+    const staging = await svgAt(stage, read(zip["staging/favicon.svg"]), "light", 512);
+    const marked = hexAt(staging, 512, 506, 506);
+    expect(marked).toBe(hexAt(await pixelsIn(page, zip["staging/favicon-16x16.png"]), 16, 15, 15));
+    expect(marked).not.toBe(green);
+    await context.close();
   });
 
   test("painted pixels that go with their letter can be brought back", async ({ page }) => {
@@ -181,7 +295,7 @@ test.describe("generator", () => {
     await expect(page.getByText("3 pixels painted by you")).toBeVisible();
     await page.getByRole("textbox", { name: "Text", exact: true }).fill("P");
     await expect(page.getByText("Removed 3 painted pixels")).toBeVisible();
-    await page.locator("[data-kit]").getByRole("button", { name: "Undo" }).click();
+    await undoIn(page).click();
     await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("F");
     await expect(page.getByText("3 pixels painted by you")).toBeVisible();
   });
@@ -203,13 +317,8 @@ test.describe("generator", () => {
     const small = await pixelsIn(page, zip["favicon-16x16.png"]);
 
     const context = await browser.newContext({ viewport: { width: 700, height: 600 } });
-    const other = await context.newPage();
-    const look = async (scheme: "light" | "dark", size: number) => {
-      await other.emulateMedia({ colorScheme: scheme });
-      await other.setContent(`<html style="color-scheme:${scheme}"><body style="margin:0;background:#777"><img width="${size}" height="${size}" style="display:block" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></body></html>`);
-      await other.locator("img").evaluate((image) => (image as HTMLImageElement).decode());
-      return pixelsIn(page, new Uint8Array(await other.screenshot({ clip: { x: 0, y: 0, width: size, height: size } })));
-    };
+    const stage = await context.newPage();
+    const look = (scheme: "light" | "dark", size: number) => svgAt(stage, svg, scheme, size);
     // Every full pixel of the PNG is there in the drawing too, the painted ones as well.
     const light = await look("light", 16);
     const wrong: string[] = [];
@@ -281,6 +390,11 @@ test.describe("generator", () => {
     await expect.poll(async () => (await boardColours(page))[cell(8, 8)]).toBe(blue);
     const drawn = await boardColours(page);
     expect([drawn[cell(1, 8)], drawn[cell(14, 8)]]).toEqual(["transparent", "transparent"]);
+    // A photo has no vector form, so there is no file that could change with the theme.
+    await part(page, "Dark version");
+    await expect(page.getByRole("switch", { name: "Other colours in dark themes" })).toBeDisabled();
+    await expect(page.getByText("Only favicon.svg can change with the theme.")).toBeVisible();
+    await expect(page.getByText("A photo or PNG has no vector outline.").first()).toBeVisible();
     const zip = await filesIn(await downloadZip(page));
     expect(hexAt(await pixelsIn(page, zip["icon-512.png"]), 512, 256, 256)).toBe(blue);
     expect(hexAt(await pixelsIn(page, zip["apple-touch-icon.png"]), 180, 4, 4)).not.toBe("transparent");
@@ -297,7 +411,7 @@ test.describe("generator", () => {
     await expect.poll(async () => (await boardColours(page)).join()).toBe(drawn.join());
     await more(page, "Start over");
     await expect.poll(async () => (await boardColours(page)).join()).toBe(start.join());
-    await page.locator("[data-kit]").getByRole("button", { name: "Undo" }).click();
+    await undoIn(page).click();
     await expect.poll(async () => (await boardColours(page)).join()).toBe(drawn.join());
   });
 
@@ -397,19 +511,20 @@ test.describe("inspector", () => {
     const whole = await filesIn(download);
     await page.goto("/inspector/");
     await settle(page);
-    const { readFile } = await import("node:fs/promises");
-    await choose(page, pickButton, { name: "favicons.zip", mimeType: "application/zip", buffer: await readFile(await download.path()) });
+    await choose(page, pickButton, { name: "favicons.zip", mimeType: "application/zip", buffer: readFileSync(await download.path()) });
     await expect(page.getByRole("heading", { name: "Every size is there" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Nothing is wrong with it" })).toBeVisible();
     await settle(page, 400);
     await page.screenshot({ path: `${pictures}/inspector-whole-set.jpg`, fullPage: true, ...shot });
 
-    // The same set with one file missing and one file broken.
+    // The same set with one file missing and two of them cut off.
     const { "icon-512.png": gone, ...rest } = whole;
     expect(gone.length).toBeGreaterThan(1000);
-    const poor = zipSync({ ...rest, "favicon.ico": whole["favicon.ico"].slice(0, 30) });
+    const poor = zipSync({ ...rest, "favicon.ico": whole["favicon.ico"].slice(0, 30), "icon-192.png": whole["icon-192.png"].slice(0, 700) });
     await choose(page, pickButton, { name: "poor.zip", mimeType: "application/zip", buffer: Buffer.from(poor) });
-    await expect(page.getByRole("heading", { name: "1 of 8 sizes is missing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "2 of 8 sizes are missing" })).toBeVisible();
+    await expect(page.getByText("A picture in icon-192.png is damaged")).toBeVisible();
+    await expect(page.getByText("favicon.ico is damaged", { exact: true })).toBeVisible();
     await expect(page.getByText("site.webmanifest names files that are not here")).toBeVisible();
     await expect(page.getByText("Not found: icon-512.png")).toBeVisible();
 
@@ -421,7 +536,7 @@ test.describe("inspector", () => {
     await expect(page.getByText("There is no icon in notes.zip")).toBeVisible();
     await choose(page, pickButton, { name: "half.zip", mimeType: "application/zip", buffer: Buffer.from(poor.subarray(0, 900)) });
     await expect(page.getByText("The ZIP file is damaged or not complete.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "1 of 8 sizes is missing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "2 of 8 sizes are missing" })).toBeVisible();
   });
 });
 
@@ -445,6 +560,7 @@ test("on a phone: paint, design, check, download, and the draft after a reload",
   await pane("Check");
   await picture("check");
   await expect(page.getByRole("heading", { name: "Reads well at 16 px" })).toBeVisible();
+  await expect(checksOf(page)).toBeVisible();
   await pane("Files");
   await picture("files");
   const zip = await filesIn(await downloadZip(page));
@@ -455,6 +571,53 @@ test("on a phone: paint, design, check, download, and the draft after a reload",
   await pane("Design");
   await expect(page.getByRole("button", { name: "Lagoon" })).toHaveAttribute("aria-pressed", "true");
   await context.close();
+});
+
+// The order and the words of the tags decide which file a browser takes. Only it can tell.
+test("the tags lead Chrome to favicon.svg", async ({ page }) => {
+  await open(page, "/");
+  const zip = await filesIn(await downloadZip(page));
+  const head = read(zip["head.html"]);
+  const lines = head.split("\n");
+  const line = (name: string) => lines.find((one) => one.includes(`/${name}"`)) ?? "";
+  const rest = lines.filter((one) => !/favicon\.(ico|svg)|favicon-\d/.test(one)).join("\n");
+  const [ico, svg, large, small] = ["favicon.ico", "favicon.svg", "favicon-32x32.png", "favicon-16x16.png"].map(line);
+  const only32 = ico.replace(/ sizes="[^"]*"/, ' sizes="32x32"');
+  const bare = ico.replace(/ sizes="[^"]*"/, "");
+  const any = svg.replace(">", ' sizes="any">');
+  const pages: Record<string, string> = {
+    now: head,
+    "ico-32": [only32, svg, large, small, rest].join("\n"),
+    "ico-bare": [bare, svg, large, small, rest].join("\n"),
+    "svg-any": [ico, any, large, small, rest].join("\n"),
+    "ico-32-svg-any": [only32, any, large, small, rest].join("\n"),
+    "svg-first": [svg, ico, large, small, rest].join("\n"),
+    "svg-last": [ico, large, small, svg, rest].join("\n"),
+    "svg-any-last": [ico, large, small, any, rest].join("\n"),
+    "no-png": [ico, svg, rest].join("\n"),
+    "no-png-ico-32": [only32, svg, rest].join("\n"),
+    "no-png-ico-32-svg-any": [only32, any, rest].join("\n"),
+    "png-48": [ico, svg, large, rest].join("\n"),
+  };
+  const asked: Record<string, string[]> = Object.fromEntries(Object.keys(pages).map((name) => [name, []]));
+  const server = createServer((request, response) => {
+    const [, folder, name = ""] = (request.url ?? "").split("/");
+    if (!pages[folder]) return void response.writeHead(404).end();
+    if (!name) return void response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><title>${folder}</title>${pages[folder].replaceAll('href="/', `href="/${folder}/`)}<p>${folder}`);
+    asked[folder].push(name);
+    const bytes = zip[name];
+    response.writeHead(bytes ? 200 : 404, { "content-type": name.endsWith("svg") ? "image/svg+xml" : name.endsWith("ico") ? "image/x-icon" : name.endsWith("png") ? "image/png" : "application/json" }).end(bytes);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no address");
+  for (const name of Object.keys(pages)) {
+    await page.goto(`http://127.0.0.1:${address.port}/${name}/`);
+    await page.waitForTimeout(900);
+  }
+  server.close();
+  note("favicon-asked.json", asked);
+  expect(Object.values(asked).flat().length).toBeGreaterThan(0);
 });
 
 // Other languages need more room than English, and some phones are small.

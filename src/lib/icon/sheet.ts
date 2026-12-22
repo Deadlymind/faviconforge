@@ -70,7 +70,8 @@ export function makeSheet(look: IconLook, assets: RenderAssets, mark: SiteMark |
     const drawn = renderIcon(size, layout, design, assets, { contentOnly: true });
     if (!fit) return drawn;
     const pixels = canvasImageData(drawn);
-    clean(pixels.data);
+    // Letters have their own thin edges. What lies beside a picture that was made smaller is only a haze.
+    clean(pixels.data, design.source === "image" ? 32 : 20);
     context(drawn, true).putImageData(pixels, 0, 0);
     return drawn;
   });

@@ -25,33 +25,33 @@ export function Places({ drawing, name }: { drawing: Drawing | null; name: strin
   return (
     <section aria-labelledby="places-title">
       <div className="places">
-      <div className="places-head">
-        <h2 id="places-title">Twenty tabs later, only the square is left</h2>
-        <div className="places-controls">
-          <label className="places-slider">
-            <span className="label">Tabs open</span>
-            <input type="range" min={3} max={21} value={tabs} onChange={(event) => setTabs(event.currentTarget.valueAsNumber)} style={{ "--at": `${((tabs - 3) / 18) * 100}%` } as CSSProperties} />
-            <output className="numbers" data-value="">
-              {tabs}
-            </output>
-          </label>
-          <label className="switch">
-            <span className="label">Dark theme</span>
-            <input type="checkbox" role="switch" checked={dark} onChange={(event) => setDark(event.currentTarget.checked)} />
-          </label>
+        <div className="places-head">
+          <h2 id="places-title">Twenty tabs later, only the square is left</h2>
+          <div className="places-controls">
+            <label className="places-slider">
+              <span className="label">Tabs open</span>
+              <input type="range" min={3} max={21} value={tabs} onChange={(event) => setTabs(event.currentTarget.valueAsNumber)} style={{ "--at": `${((tabs - 3) / 18) * 100}%` } as CSSProperties} />
+              <output className="numbers" data-value="">
+                {tabs}
+              </output>
+            </label>
+            <label className="switch">
+              <span className="label">Dark theme</span>
+              <input type="checkbox" role="switch" checked={dark} onChange={(event) => setDark(event.currentTarget.checked)} />
+            </label>
+          </div>
         </div>
-      </div>
-      <div className="places-scene">
-        <BrowserWindow
-          theme={dark ? "dark" : "light"}
-          icon={small}
-          found={sheet ? <Drawn sheet={sheet} purpose="tab" size={48} shown={18} /> : <FirstIcon size={18} />}
-          name={name}
-          tabs={tabs}
-          label={say("Your icon in a browser tab, in the bookmarks and in a search result")}
-        />
-        <Phone launcher="ios" name={name} icon={sheet ? <Drawn sheet={sheet} purpose="apple" size={180} shown={60} /> : <FirstIcon size={60} tile />} label={say("Your icon on the home screen of a phone")} />
-      </div>
+        <div className="places-scene">
+          <BrowserWindow
+            theme={dark ? "dark" : "light"}
+            icon={small}
+            found={sheet ? <Drawn sheet={sheet} purpose="tab" size={48} shown={18} /> : <FirstIcon size={18} />}
+            name={name}
+            tabs={tabs}
+            label={say("Your icon in a browser tab, in the bookmarks and in a search result")}
+          />
+          <Phone launcher="ios" name={name} icon={sheet ? <Drawn sheet={sheet} purpose="apple" size={180} shown={60} /> : <FirstIcon size={60} tile />} label={say("Your icon on the home screen of a phone")} />
+        </div>
       </div>
       <dl className="places-list">
         {places.map(({ title, text, file }) => (

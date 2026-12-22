@@ -85,7 +85,7 @@ export function Large() {
       {night ? picture(night, "dark") : null}
       <div className="large-foot">
         <p id="large-hint">Drag the mark, or move it with the arrow keys. Plus and minus change its size.</p>
-        <button type="button" className="btn small" disabled={offsetX === 0 && offsetY === 0} onClick={() => place({ offsetX: 0, offsetY: 0 }, true)}>
+        <button type="button" className="btn small" disabled={offsetX === 0 && offsetY === 0} title={offsetX === 0 && offsetY === 0 ? "The mark is in the middle" : undefined} onClick={() => place({ offsetX: 0, offsetY: 0 }, true)}>
           Back to the middle
         </button>
       </div>

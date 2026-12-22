@@ -25,7 +25,7 @@ function channel(value: number) {
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-export function luminance([r, g, b]: Rgb) {
+function luminance([r, g, b]: Rgb) {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 

@@ -3,6 +3,11 @@ export interface Answer {
   a: string;
 }
 
+/** The question most people have once they hold the files. Other pages lead to its answer. */
+export const howToAdd = "How do I add the icons to my site?";
+/** The place of an answer on its page. It is made of the English question, whatever language is on the screen. */
+export const anchorOf = (question: string): string => question.toLowerCase().match(/[a-z0-9]+/g)?.join("-") ?? "";
+
 export const faqGroups: readonly { title: string; answers: readonly Answer[] }[] = [
   {
     title: "Making the icon",
@@ -66,7 +71,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
     title: "On your site",
     answers: [
       {
-        q: "How do I add the icons to my site?",
+        q: howToAdd,
         a: "Copy the files to the root folder of your site and paste the snippet into the head of your pages. If the files live in another folder, set that folder in the generator and the paths in the snippet and manifest are updated. For Next.js, use the “ZIP for Next.js” download: it is laid out for the app directory, where Next.js writes the tags itself.",
       },
       {
@@ -83,7 +88,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Can I change the icon again later?",
-        a: "Yes. The ZIP has a folder named design in it. Drop the ZIP on the generator and you go on where you stopped, on any computer.",
+        a: "Yes. The ZIP has a folder named design in it. Drop the ZIP on the home page or on the generator and you go on where you stopped, on any computer.",
       },
     ],
   },
@@ -100,7 +105,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Is my design saved?",
-        a: "Yes, in this browser. The design, the pixels you painted, your picture and the site details are kept on this device, so they are still there on your next visit. Nothing is sent anywhere. “Start over” gives you an empty desk, and the privacy page has a button that deletes everything that is kept.",
+        a: "Yes, in this browser. The design, the pixels you painted, your picture and the site details are kept on this device, so they are still there on your next visit. The icon on the home page is kept as well. Nothing is sent anywhere. “Start over” gives you an empty desk, and the privacy page has a button that deletes everything that is kept.",
       },
     ],
   },

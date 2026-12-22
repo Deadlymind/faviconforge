@@ -8,20 +8,28 @@ import { sendWork, takeFiles } from "@/lib/handover";
 import { useSay } from "@/lib/hooks";
 import { glance } from "@/lib/icon/bring";
 import { bestSource, type Found, front, inspect, type Report } from "@/lib/icon/inspect";
-import { canvasOf, openFiles, pixelsOf } from "@/lib/icon/open";
+import { canvasOf, designIn, lookInto, openFiles, pixelsOf } from "@/lib/icon/open";
 import { cssColour, runsOf } from "@/lib/icon/pixels";
 import { canvasToPng, createCanvas, context, canvasImageData } from "@/lib/icon/render";
 import { oldIcon } from "@/lib/icon/sample";
 import { workFrom } from "@/lib/icon/take-over";
+import type { Work } from "@/lib/icon/types";
 import { useLocale } from "@/use-locale";
 
 const accept = ".ico,.cur,.png,.svg,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.zip,.webmanifest,.json,.html,.htm,image/*,application/zip";
 const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
-type Opened = { name: string; bytes: number; sample: boolean; report: Report };
+type Opened = {
+  name: string;
+  bytes: number;
+  sample: boolean;
+  report: Report;
+  /** The set was made here and brings what it was made from. */
+  design: Work | null;
+};
 const first: Opened = (() => {
   const file = oldIcon();
-  return { name: file.name, bytes: file.bytes.length, sample: true, report: inspect([file]) };
+  return { name: file.name, bytes: file.bytes.length, sample: true, report: inspect([file]), design: null };
 })();
 
 /** One picture, in any size. Small ones are drawn as shapes, so that they are in the page from the start. */
@@ -67,7 +75,7 @@ export function Inspector() {
   const [opened, setOpened] = useState<Opened>(first);
   const [chosen, setChosen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { report, name, sample } = opened;
+  const { report, name, sample, design } = opened;
   const { pictures, needs, problems, others } = report;
   const picture = pictures.find(({ id }) => id === chosen) ?? front(report);
   const several = pictures.some(({ file }) => file !== pictures[0].file);
@@ -76,13 +84,13 @@ export function Inspector() {
     if (!files.length) return;
     setBusy(true);
     try {
-      const given = await openFiles(files);
-      const next = inspect(given);
+      const next = await lookInto(await openFiles(files));
       if (!next.pictures.length && !next.problems.length) {
         toast.error(t("There is no icon in {name}", { name: files[0].name }), { description: t("Choose an ICO, PNG or SVG file, or a ZIP with such files.") });
         return;
       }
-      setOpened({ name: files.length > 1 ? t("{count} files", { count: files.length }) : files[0].name, bytes: files.reduce((sum, { size }) => sum + size, 0), sample: false, report: next });
+      const kept = files.length === 1 ? await designIn(files[0]).catch(() => null) : null;
+      setOpened({ name: files.length > 1 ? t("{count} files", { count: files.length }) : files[0].name, bytes: files.reduce((sum, { size }) => sum + size, 0), sample: false, report: next, design: kept });
       setChosen(null);
     } catch (error) {
       toast.error(t(error instanceof Error ? error.message : "The file could not be opened."));
@@ -117,6 +125,11 @@ export function Inspector() {
   const start = bestSource(pictures);
   const missing = needs.filter(({ found }) => !found).length;
   const goOn = async () => {
+    if (design) {
+      sendWork(design, "zip", name);
+      router.push("/generator/");
+      return;
+    }
     if (!start) return;
     setBusy(true);
     try {
@@ -167,7 +180,7 @@ export function Inspector() {
             <strong className="pixel" data-user-content="">
               {name}
             </strong>
-            <span>{sample ? say("A sample from 1999. Drop your own file anywhere on this page.") : readableSize(opened.bytes)}</span>
+            <span>{sample ? say("A sample, built like an icon of 1999. Drop your own file anywhere on this page.") : readableSize(opened.bytes)}</span>
           </p>
           {picture ? (
             <div className="cut-chosen">
@@ -232,12 +245,13 @@ export function Inspector() {
               ))}
             </ul>
           ) : (
-            <p>Every picture is square, has full colour and is as large as its file says.</p>
+            <p>Every picture in it can be drawn, is square and has the size that its file gives.</p>
           )}
-          <button type="button" className="btn main" disabled={!start || busy} onClick={() => void goOn()}>
+          {design ? <p>The design is in this ZIP too. In the generator your letters, colours and painted pixels come back as they were.</p> : null}
+          <button type="button" className="btn main" disabled={!(design ?? start) || busy} onClick={() => void goOn()}>
             {missing ? "Make the missing sizes" : "Go on in the generator"}
           </button>
-          {start ? null : <p className="hint">There is no picture in it that could be used.</p>}
+          {(design ?? start) ? null : <p className="hint">There is no picture in it that could be used.</p>}
         </section>
       </div>
     </div>

@@ -40,7 +40,7 @@ export interface ManifestIcon {
   purpose: "any" | "maskable";
 }
 
-export function manifestIcons(base: string): ManifestIcon[] {
+function manifestIcons(base: string): ManifestIcon[] {
   return [
     { src: `${base}${FILES.any192}`, sizes: "192x192", type: "image/png", purpose: "any" },
     { src: `${base}${FILES.any512}`, sizes: "512x512", type: "image/png", purpose: "any" },

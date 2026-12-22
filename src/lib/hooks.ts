@@ -14,7 +14,7 @@ export function useMounted(): boolean {
   );
 }
 
-export function useMedia(query: string): boolean {
+function useMedia(query: string): boolean {
   const listen = useCallback(
     (changed: () => void) => {
       const list = window.matchMedia(query);
@@ -29,9 +29,6 @@ export function useMedia(query: string): boolean {
     () => false,
   );
 }
-
-/** Where the workspace is laid out for a phone or a small tablet. generator.css has the same line. */
-export const phone = "(max-width: 899px)";
 
 /** Screens with two or more dots per pixel. Browsers show the 32 px icon in the tab there. */
 export const useDense = (): boolean => useMedia("(min-resolution: 1.5dppx)");
@@ -63,16 +60,6 @@ export function useSeen(ref: RefObject<Element | null>, margin = "500px"): boole
     };
   }, [ref, seen, margin]);
   return seen;
-}
-
-/** The value as it was a moment ago: it follows once nothing has changed for `wait` milliseconds. */
-export function useSettled<T>(value: T, wait: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(() => value), wait);
-    return () => clearTimeout(timer);
-  }, [value, wait]);
-  return settled;
 }
 
 /** Translates, and is another function after the language has changed, so that memos and effects notice. */

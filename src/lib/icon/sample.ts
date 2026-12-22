@@ -47,14 +47,14 @@ const disk: Record<16 | 32, readonly Patch[]> = {
   ],
 };
 
-export interface IndexedImage {
+interface IndexedImage {
   size: number;
   /** Index into the palette for every pixel, top row first. -1 is see-through. */
   cells: readonly number[];
 }
 
 /** An icon file with 16 colours and a mask, as old programs wrote them. */
-export function encodeOldIcon(images: readonly IndexedImage[]): Uint8Array<ArrayBuffer> {
+function encodeOldIcon(images: readonly IndexedImage[]): Uint8Array<ArrayBuffer> {
   const row = (size: number) => Math.ceil((size * 4) / 32) * 4;
   const maskRow = (size: number) => Math.ceil(size / 32) * 4;
   const length = (size: number) => 40 + 64 + (row(size) + maskRow(size)) * size;

@@ -8,10 +8,17 @@
   grid-template: "bar bar bar" auto "design stage side" minmax(0, 1fr) / 312px minmax(0, 1fr) 344px;
   height: calc(100dvh - 56px);
   min-height: 600px;
-  --k-toast-align: center;
+  /* The space at the sides of everything that stands in the design and in the package. */
+  --pad: 20px;
+}
+/* Messages come up over the list of the files: the foot of the board has buttons somebody may want next. */
+:root:has(.desk) {
+  --k-toast-align: end;
 }
 .peek,
-.phone-nav {
+.phone-nav,
+.file-checks,
+.files-more {
   display: none;
 }
 
@@ -72,6 +79,11 @@
   font-weight: 400;
   opacity: 1;
 }
+.desk-bar .saved[data-refused] {
+  display: block;
+  color: var(--ember-ink);
+  font-weight: 600;
+}
 .saved {
   flex: 1 1 auto;
   min-width: 0;
@@ -112,7 +124,7 @@
 .part-body {
   display: grid;
   gap: 16px;
-  padding: 18px 20px 24px;
+  padding: 18px var(--pad) 24px;
 }
 .part-body {
   padding-block-start: 4px;
@@ -122,7 +134,7 @@
   align-items: center;
   gap: 10px;
   min-height: 54px;
-  padding-inline: 20px;
+  padding-inline: var(--pad);
   list-style: none;
   cursor: pointer;
 }
@@ -458,6 +470,30 @@
   border-top: 2px dashed var(--ink);
 }
 
+/* Between two side panels there is not always room for three things beside each other. */
+@container (max-width: 520px) {
+  .paint {
+    --cell: round(down, min(100cqw, 100cqh - 212px) / var(--cells), 1px);
+    grid-template: "tools" auto "area" 1fr "inks" auto "foot" auto / auto;
+    justify-items: center;
+    align-items: center;
+    gap: 12px;
+  }
+  .paint-tools,
+  .paint-inks {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+  }
+  .paint-gap {
+    width: 6px;
+    height: 0;
+  }
+  .paint-inks .ink-well {
+    margin: 0;
+  }
+}
+
 /* Large */
 .large {
   --icon: min(100cqw, 100cqh - 70px, 720px);
@@ -650,7 +686,7 @@
 .check {
   display: grid;
   gap: 14px;
-  padding: 18px 20px 20px;
+  padding: 18px var(--pad) 20px;
   border-block-end: 2px solid var(--tab);
 }
 .strips {
@@ -710,6 +746,7 @@
   font-weight: 600;
   font-size: 17px;
   line-height: 1.35;
+  white-space: nowrap;
 }
 .issues {
   display: grid;
@@ -756,7 +793,7 @@
   background: var(--chrome);
 }
 .package-body {
-  padding: 18px 20px 28px;
+  padding: 18px var(--pad) 28px;
 }
 .files,
 .site-form,
@@ -767,6 +804,11 @@
 .checks {
   display: grid;
   gap: 8px;
+}
+/* As high as the list that is about to come. */
+.checks.quiet {
+  align-content: start;
+  min-height: 150px;
 }
 .file-group h3 {
   font-size: 25px;
@@ -827,9 +869,12 @@
   justify-self: start;
 }
 
-@media (max-width: 1240px) and (min-width: 900px) {
+@media (max-width: 1240px) and (min-width: 1000px) {
   .desk {
     grid-template-columns: 288px minmax(0, 1fr) 312px;
+  }
+  .stage-tabs button {
+    padding-inline: 11px;
   }
   .desk-bar .send,
   .saved {
@@ -838,7 +883,7 @@
 }
 
 /* A phone shows one part at a time. The icon stays in sight, and the download at the foot. */
-@media (max-width: 899px) {
+@media (max-width: 999px) {
   .desk {
     flex: 1;
     display: flex;
@@ -846,6 +891,8 @@
     height: auto;
     min-height: 0;
     padding-block-end: 84px;
+    /* On a small tablet the controls stay in the middle, no wider than a hand reaches. */
+    --pad: max(20px, (100vw - 620px) / 2);
   }
   .desk-bar {
     gap: 0;
@@ -864,13 +911,28 @@
   .desk-bar .download {
     display: none;
   }
+  .desk-bar:has([data-refused]) {
+    flex-wrap: wrap;
+  }
+  .desk-bar .saved[data-refused] {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline: 8px;
+    text-align: start;
+  }
   .desk-design,
   .desk-stage,
   .desk-side,
   .check,
-  .package {
+  .package,
+  .files > .checks {
     display: none;
     overflow: visible;
+  }
+  .files-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
   }
   [data-pane="paint"] .desk-stage {
     display: flex;
@@ -881,8 +943,17 @@
   [data-pane="files"] .package {
     display: block;
   }
-  [data-pane="check"] .check {
+  [data-pane="check"] .check,
+  [data-pane="check"] .file-checks {
     display: grid;
+  }
+  .file-checks {
+    gap: 14px;
+    padding: 22px var(--pad) 28px;
+  }
+  .file-checks h2 {
+    font-size: 30px;
+    line-height: 1;
   }
   [data-pane="design"] .peek,
   [data-pane="check"] .peek {
@@ -909,21 +980,24 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) 6px;
+    padding: 8px max(10px, (100vw - 620px) / 2) calc(8px + env(safe-area-inset-bottom)) max(4px, (100vw - 620px) / 2);
     border-block-start: 2px solid var(--line);
     background: var(--tab);
   }
   .phone-nav nav {
     display: flex;
     flex: 1;
-    justify-content: space-between;
-    max-width: 340px;
+    min-width: 0;
+    max-width: 380px;
   }
   .phone-nav nav button {
+    position: relative;
     display: grid;
+    flex: 1 1 0;
     justify-items: center;
+    align-content: center;
     gap: 5px;
-    min-width: 50px;
+    min-width: 0;
     min-height: 56px;
     padding: 7px 3px 4px;
     border: 0;
@@ -936,6 +1010,16 @@
   .phone-nav [aria-current] {
     color: var(--ink);
     background: var(--chrome-2);
+  }
+  /* Something in the check wants to be looked at. */
+  .nav-flag {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 13px);
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--tab);
+    background: var(--ember);
   }
   .phone-nav .download-more {
     display: none;
@@ -962,7 +1046,7 @@
     overflow: visible;
   }
   .paint {
-    --cell: calc(min(100cqw, 720px) / var(--cells));
+    --cell: calc(min(100cqw, 640px, max(330px, 100svh - 450px)) / var(--cells));
     grid-template: "tools" "area" "inks" "foot" / auto;
     justify-items: center;
     height: auto;
@@ -988,12 +1072,13 @@
   .paint-inks {
     justify-content: space-between;
     max-width: 420px;
+    gap: 6px;
   }
   .ink-well {
     margin: 0;
   }
   .large {
-    --icon: min(100cqw, 520px);
+    --icon: min(100cqw, 520px, max(330px, 100svh - 360px));
     height: auto;
   }
   .large[data-pair] {
@@ -1032,18 +1117,41 @@
     max-height: none;
   }
 }
-@media (max-width: 899px) {
+@media (max-width: 999px) {
   :root:has(.phone-nav) {
+    --k-toast-align: center;
     --k-toast-bottom: 92px;
   }
 }
-@media (max-width: 350px) {
+/* One row of colours is enough where every line counts. */
+@media (max-width: 399px) {
+  .paint-inks .ink:nth-child(n + 9) {
+    display: none;
+  }
+  .stage-tabs button {
+    padding-inline: 10px;
+  }
   .phone-nav nav button {
-    min-width: 42px;
     font-size: 12px;
   }
   .phone-nav .download .btn.main {
-    padding-inline: 9px;
-    font-size: 21px;
+    max-width: 104px;
+    padding-inline: 10px;
+    font-size: 22px;
+    line-height: 0.95;
+    white-space: normal;
+  }
+}
+@media (max-width: 349px) {
+  .paint-inks .ink:nth-child(n + 8) {
+    display: none;
+  }
+  .desk .peek {
+    gap: 12px;
+  }
+  .desk .peek > :first-child,
+  .desk .peek > :last-child {
+    width: 64px !important;
+    height: 64px !important;
   }
 }

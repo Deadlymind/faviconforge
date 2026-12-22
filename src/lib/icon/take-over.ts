@@ -9,7 +9,7 @@ import { emptyWork } from "./work";
 const near = ([r, g, b]: readonly number[], [r2, g2, b2]: readonly number[]): boolean => Math.abs(r - r2) + Math.abs(g - g2) + Math.abs(b - b2) < 14;
 
 /** An SVG of whole pixels, cut to the part from `left`, `top` that is `side` wide. */
-export const pixelSvg = (data: ArrayLike<number>, size: number, left = 0, top = 0, side = size): string =>
+const pixelSvg = (data: ArrayLike<number>, size: number, left = 0, top = 0, side = size): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${side} ${side}" width="${side * 32}" height="${side * 32}" shape-rendering="crispEdges">${runsOf(data, size)
     .map(({ colour, d }) => `<path fill="${cssColour(colour)}" d="${d}"/>`)
     .join("")}</svg>`;
@@ -48,8 +48,7 @@ export function markFromPixels(data: Uint8ClampedArray, size: number, sheet: She
 /** Every pixel of a picture as if it had been painted by hand. */
 export const asTouches = (data: ArrayLike<number>, size: number): Touches => Array.from({ length: size * size }, (_, cell) => pixelAt(data, cell));
 
-
-export interface Taken {
+interface Taken {
   /** The largest picture of the old file. */
   name: string;
   blob: Blob;

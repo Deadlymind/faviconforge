@@ -10,7 +10,7 @@ const file = oldIcon();
 const pictures = decodeIco(file.bytes);
 const { needs } = inspect([file]);
 
-/** An icon file from 1999, taken apart. The page is delivered with it: no script has to draw it. */
+/** An icon file like those of 1999, taken apart. The page is delivered with it: no script has to draw it. */
 export function OldFile({ onPick }: { onPick: () => void }) {
   return (
     <section className="old" aria-labelledby="old-title">
@@ -28,7 +28,7 @@ export function OldFile({ onPick }: { onPick: () => void }) {
       </div>
       <div className="old-words">
         <h2 id="old-title">What is inside your old icon?</h2>
-        <p>This one was made in 1999: two pictures, sixteen colours. Drop your own ICO file or icon ZIP here. You see every size in it, and what a website needs today.</p>
+        <p>This one is built like those of 1999: two pictures, sixteen colours. Drop your own ICO file or icon ZIP here. You see every size in it, and what a website needs today.</p>
         <ul className="old-needs" translate="no">
           {needs.map(({ id, title, found }) => (
             <li key={id} data-found={found ? "" : undefined}>

@@ -2,19 +2,22 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Stroke } from "@/components/board/board";
-import { t } from "@/i18n";
-import { toast, useCommands, useHistory, useIntake } from "@/kit";
+import { plural, t } from "@/i18n";
+import { toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { sendFiles, sendWork } from "@/lib/handover";
 import { useSay } from "@/lib/hooks";
 import { kindOf, pictureTypes } from "@/lib/icon/assets";
 import { bringPicture } from "@/lib/icon/bring";
-import { packedHex, paint, pixelAt, unpacked, untouched } from "@/lib/icon/pixels";
+import { designIn } from "@/lib/icon/open";
+import { countTouched, packedHex, paint, pixelAt, unpacked, untouched } from "@/lib/icon/pixels";
 import { type Preset, withPreset } from "@/lib/icon/presets";
 import { siteName } from "@/lib/icon/snippets";
 import type { IconDesign, Work } from "@/lib/icon/types";
-import { emptyWork } from "@/lib/icon/work";
+import { emptyWork, readWork } from "@/lib/icon/work";
+import { draftVersion, homeDraft } from "@/lib/kept";
 import { tabPicture, wear } from "@/lib/live";
 import { useDrawing } from "@/lib/use-sheet";
+import { holdIcon, iconOfVisit, iconToTake, rememberIcon } from "@/lib/visit";
 import { useLocale } from "@/use-locale";
 import { Hero } from "./hero";
 import { OldFile } from "./old-file";
@@ -38,32 +41,43 @@ function isInk(pixel: number, { ink, ground }: { ink: number; ground: number }):
   return far(ink) < far(ground);
 }
 
-/** The icon of this visit: whoever comes back from another page finds it again. */
-let lastWork: Work = emptyWork;
-
 export function Home() {
   useLocale();
   const say = useSay();
   const router = useRouter();
-  const { value: work, set, amend, undo, redo, canUndo, canRedo } = useHistory<Work>(() => lastWork);
+  const { value: work, set, amend, undo, redo, reset, canUndo, canRedo } = useHistory<Work>(iconOfVisit);
   const drawing = useDrawing(work);
   const changed = work !== emptyWork;
-  useEffect(() => {
-    lastWork = work;
-  }, [work]);
+  // A reload loses nothing. What somebody has typed before the draft was read, or brought back from another page, counts more.
+  useDraft<Work>(
+    homeDraft,
+    changed || canUndo || canRedo ? work : null,
+    (value) => {
+      if (changed || canUndo) return;
+      const kept = readWork(value);
+      holdIcon(kept);
+      reset(kept);
+    },
+    draftVersion,
+  );
+  useEffect(() => rememberIcon(work), [work]);
   // Whichever way somebody goes on to the generator, the icon comes along.
   useEffect(
     () => () => {
-      if (lastWork !== emptyWork) sendWork(lastWork, "home");
+      const icon = iconToTake();
+      if (icon) sendWork(icon, "home");
     },
     [],
   );
 
   const look = useCallback((change: (design: IconDesign) => Partial<IconDesign>, label?: string) => set((now) => ({ ...now, design: { ...now.design, ...change(now.design) } }), label), [set]);
 
-  const type = (typed: { emoji: string } | { text: string }) =>
-    // Pixels painted over the old letter mean nothing on the new one.
+  // Pixels painted over the old mark mean nothing on another one. They are not taken away in silence.
+  const painted = countTouched(work.touches[16]);
+  const type = (typed: { emoji: string } | { text: string }) => {
     set((now) => ({ ...now, touches: { ...now.touches, 16: untouched }, design: { ...now.design, ...("emoji" in typed ? { source: "emoji" as const, emoji: typed.emoji } : { source: "text" as const, text: typed.text }) } }), "type");
+    if (painted) toast(plural(painted, "Removed {count} painted pixel", "Removed {count} painted pixels"), { description: t("They belonged to the mark that was here before."), action: { label: t("Undo"), onClick: undo } });
+  };
   const preset = (chosen: Preset) => look((design) => withPreset(design, chosen));
 
   // A stroke flips its first pixel, and gives all others the same colour.
@@ -78,22 +92,35 @@ export function Home() {
     (start ? set : amend)((now) => ({ ...now, touches: { ...now.touches, 16: paint(now.touches[16], 16, cells, colour) } }));
   };
 
-  const take = async (files: File[]) => {
-    const [file] = files;
-    const kind = await kindOf(file, file.name);
-    if (kind === "zip" || kind === "ico") {
-      sendFiles([file]);
-      router.push("/inspector/");
-      return;
-    }
+  /** The button at the old icon asks for a file to be taken apart, the one at the top for a picture. */
+  const [apart, setApart] = useState(false);
+  const take = async ([file]: File[], picked: boolean) => {
     try {
+      const kind = await kindOf(file, file.name);
+      const design = kind === "zip" ? await designIn(file) : null;
+      if (design) {
+        holdIcon(work);
+        sendWork(design, "zip", file.name);
+        router.push("/generator/");
+        return;
+      }
+      if (kind === "zip" || kind === "ico" || (picked && apart)) {
+        sendFiles([file]);
+        router.push("/inspector/");
+        return;
+      }
       set(await bringPicture({ name: file.name, blob: file }));
-      toast.success(t("Your picture at 16 pixels"), { description: t("Open it in the generator to change its size and background.") });
+      toast.success(t("Your picture at 16 pixels"), { description: t("Open it in the generator to change its size and background."), action: { label: t("Undo"), onClick: undo } });
+      window.scrollTo({ top: 0 });
     } catch (error) {
       toast.error(t(error instanceof Error ? error.message : "The image could not be decoded. It may be damaged or in an unsupported format."));
     }
   };
-  const intake = useIntake({ accept: `${pictureTypes},.zip,application/zip`, onFiles: (files) => void take(files), dropText: say("Drop it to see it at 16 pixels") });
+  const intake = useIntake({ accept: `${pictureTypes},.zip,application/zip`, onFiles: (files, how) => void take(files, how === "picked"), dropText: say("Drop it to see it at 16 pixels") });
+  const pick = (toInspect: boolean) => {
+    setApart(toInspect);
+    intake.pick();
+  };
 
   // The browser tab wears the icon from the first change on.
   const [worn, setWorn] = useState(false);
@@ -108,17 +135,17 @@ export function Home() {
   useCommands([
     { id: "undo", title: say("Undo"), group: say("Edit"), keys: "mod+z", run: undo, when: canUndo },
     { id: "redo", title: say("Redo"), group: say("Edit"), keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
-    { id: "picture", title: say("Use a picture"), group: say("File"), keys: "mod+o", run: intake.pick },
+    { id: "picture", title: say("Use a picture"), group: say("File"), keys: "mod+o", run: () => pick(false) },
   ]);
 
   const name = useMemo(() => siteName(work.app), [work.app]);
   return (
     <>
       {intake.field}
-      <Hero work={work} drawing={drawing} onType={type} onPreset={preset} onStroke={stroke} onPicture={intake.pick} onOpen={() => changed && sendWork(work, "home")} undo={undo} canUndo={canUndo} changed={changed} />
+      <Hero work={work} drawing={drawing} onType={type} onPreset={preset} onStroke={stroke} onPicture={() => pick(false)} onOpen={() => changed && sendWork(work, "home")} undo={undo} canUndo={canUndo} changed={changed} />
       <Places drawing={drawing} name={name} />
       <Tree work={work} drawing={drawing} />
-      <OldFile onPick={intake.pick} />
+      <OldFile onPick={() => pick(true)} />
     </>
   );
 }
