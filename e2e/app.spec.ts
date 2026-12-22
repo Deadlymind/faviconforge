@@ -29,6 +29,8 @@ test.describe("home", () => {
     const promised = await quiet.locator(".tree-files li").evaluateAll((rows) => rows.map((row) => [row.querySelector(".pixel")?.textContent ?? "", row.querySelector(".tree-size")?.textContent ?? ""]));
     await quiet.goto("/generator/");
     const verdict = await quiet.locator(".check").innerText();
+    const places = (one: Page) => one.locator(".file-group li").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+    const early = await places(quiet);
     await bare.close();
 
     await open(page, "/");
@@ -57,6 +59,10 @@ test.describe("home", () => {
     await open(page, "/generator/");
     await expect(checksOf(page).getByRole("listitem")).not.toHaveCount(0);
     expect(await page.locator(".check").innerText()).toBe(verdict);
+    // The list of files stays where it was while they were made.
+    const moved = (await places(page)).map((top, index) => Math.abs(top - early[index]));
+    expect(moved).toHaveLength(12);
+    expect(Math.max(...moved)).toBeLessThan(16);
   });
 
   test("the icon survives a reload, and one button on the privacy page forgets everything", async ({ page }) => {
@@ -499,6 +505,19 @@ test.describe("generator", () => {
     await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("K");
     await expect(page.getByRole("textbox", { name: "Letter colour Hex value" })).toHaveValue("#ffd23f");
     await expect(page).toHaveURL(/\/generator\/$/);
+  });
+
+  test("numbers are read in the digits of any keyboard, and what is out of range is put right", async ({ page }) => {
+    await open(page, "/generator/");
+    const field = page.getByRole("textbox", { name: "Size of the mark" });
+    const slider = page.getByRole("slider", { name: "Size of the mark" });
+    for (const [typed, value] of [["８０", "80"], ["٥٥", "55"], ["47,4", "47"], ["-3", "20"], ["9999", "140"], ["wide", "140"]]) {
+      await field.click();
+      await page.keyboard.type(typed);
+      await page.keyboard.press("Tab");
+      await expect(slider, typed).toHaveValue(value);
+      await expect(field, typed).toHaveValue(value);
+    }
   });
 
   test("with the keyboard alone", async ({ page }) => {

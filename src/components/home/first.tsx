@@ -1,4 +1,5 @@
 import type { Crispness } from "@/lib/icon/analyze";
+import type { FileGroup } from "@/lib/icon/snippets";
 
 // What the home page shows before its scripts are awake: the letter F, drawn by the engine once and
 // written down here. e2e/app.spec.ts compares it with what the engine draws today.
@@ -38,19 +39,19 @@ export function FirstIcon({ size, tile = false }: { size: number; tile?: boolean
 }
 
 /** The files of the first icon, with the sizes the engine gave them. They are weighed again once the section is seen. */
-export const firstFiles: readonly { name: string; purpose: string; picture: boolean; size: number }[] = [
-  { name: "favicon.ico", purpose: "Classic favicon, three sizes in one file", picture: true, size: 15086 },
-  { name: "favicon.svg", purpose: "Vector favicon, sharp at any size", picture: true, size: 677 },
-  { name: "favicon-16x16.png", purpose: "Tabs and bookmarks", picture: true, size: 333 },
-  { name: "favicon-32x32.png", purpose: "High-density tabs, taskbar", picture: true, size: 511 },
-  { name: "favicon-48x48.png", purpose: "Search results, shortcuts", picture: true, size: 805 },
-  { name: "apple-touch-icon.png", purpose: "iPhone and iPad home screen", picture: true, size: 1615 },
-  { name: "icon-192.png", purpose: "Android home screen", picture: true, size: 3614 },
-  { name: "icon-512.png", purpose: "Install prompt and splash screen", picture: true, size: 12801 },
-  { name: "icon-maskable-192.png", purpose: "Maskable, for adaptive launchers", picture: true, size: 1758 },
-  { name: "icon-maskable-512.png", purpose: "Maskable, large", picture: true, size: 7344 },
-  { name: "site.webmanifest", purpose: "Web app manifest", picture: false, size: 680 },
-  { name: "head.html", purpose: "Tags to paste into <head>", picture: false, size: 411 },
+export const firstFiles: readonly { name: string; group: FileGroup; purpose: string; picture: boolean; size: number }[] = [
+  { name: "favicon.ico", group: "Browser tab", purpose: "Classic favicon, three sizes in one file", picture: true, size: 15086 },
+  { name: "favicon.svg", group: "Browser tab", purpose: "Vector favicon, sharp at any size", picture: true, size: 677 },
+  { name: "favicon-16x16.png", group: "Browser tab", purpose: "Tabs and bookmarks", picture: true, size: 299 },
+  { name: "favicon-32x32.png", group: "Browser tab", purpose: "High-density tabs, taskbar", picture: true, size: 453 },
+  { name: "favicon-48x48.png", group: "Browser tab", purpose: "Search results, shortcuts", picture: true, size: 704 },
+  { name: "apple-touch-icon.png", group: "Phone home screen", purpose: "iPhone and iPad home screen", picture: true, size: 1615 },
+  { name: "icon-192.png", group: "Installed web app", purpose: "Android home screen", picture: true, size: 3614 },
+  { name: "icon-512.png", group: "Installed web app", purpose: "Install prompt and splash screen", picture: true, size: 12801 },
+  { name: "icon-maskable-192.png", group: "Installed web app", purpose: "Maskable, for adaptive launchers", picture: true, size: 1758 },
+  { name: "icon-maskable-512.png", group: "Installed web app", purpose: "Maskable, large", picture: true, size: 7344 },
+  { name: "site.webmanifest", group: "Setup", purpose: "Web app manifest", picture: false, size: 680 },
+  { name: "head.html", group: "Setup", purpose: "Tags to paste into <head>", picture: false, size: 411 },
 ];
 
 /** What the 16 px check says about the first icon. */

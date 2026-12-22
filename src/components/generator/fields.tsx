@@ -3,6 +3,7 @@
 // is, what makes sense is used at once, and what is out of range is put right on leaving.
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { normalizeHex } from "@/lib/icon/color";
+import { readNumber } from "@/lib/read-number";
 
 type SliderProps = {
   label: string;
@@ -12,11 +13,6 @@ type SliderProps = {
   unit?: string;
   disabled?: boolean;
   onChange: (value: number) => void;
-};
-
-const readNumber = (text: string): number | null => {
-  const value = Number(text.trim().replace(",", ".").replace("\u2212", "-"));
-  return text.trim() !== "" && Number.isFinite(value) ? value : null;
 };
 
 export function Slider({ label, value, range: [low, high], step = 1, unit = "%", disabled, onChange }: SliderProps) {

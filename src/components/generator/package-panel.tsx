@@ -81,32 +81,34 @@ function Files() {
   const { built } = useDesk();
   const say = useSay();
   const { pkg, current, download, busy } = built;
-  const rows: { group: string; rows: Row[] }[] = pkg ? fileGroups.map((group) => ({ group, rows: pkg.files.filter((file) => file.group === group && !file.site).map(rowOf) })) : [{ group: "", rows: firstFiles.map((file) => ({ ...file, path: file.name })) }];
+  const files = pkg ? pkg.files.filter(({ site }) => !site).map((file) => ({ ...rowOf(file), group: file.group })) : firstFiles.map((file) => ({ ...file, path: file.name }));
   return (
     <div className="files" data-current={current || undefined}>
       <PackageChecks />
-      {rows.map(({ group, rows: list }) => (
+      {fileGroups.map((group) => (
         <div key={group} className="file-group">
-          {group ? <h3>{group}</h3> : null}
+          <h3>{group}</h3>
           <ul>
-            {list.map((row) => (
-              <FileRow key={row.name} row={row} />
-            ))}
+            {files
+              .filter((file) => file.group === group)
+              .map((row) => (
+                <FileRow key={row.name} row={row} />
+              ))}
           </ul>
         </div>
       ))}
       {pkg?.sites.map((id) => {
-        const files = pkg.files.filter(({ site }) => site === id);
+        const marked = pkg.files.filter(({ site }) => site === id);
         return (
           <details key={id} className="file-group">
             <summary>
               <h3>{siteNames[id]}</h3>
               <span className="numbers" translate="no">
-                {say("{count} files, {size}", { count: files.length, size: readableSize(total(files)) })}
+                {say("{count} files, {size}", { count: marked.length, size: readableSize(total(marked)) })}
               </span>
             </summary>
             <ul>
-              {files.map((file) => (
+              {marked.map((file) => (
                 <FileRow key={file.path} row={rowOf(file)} />
               ))}
             </ul>

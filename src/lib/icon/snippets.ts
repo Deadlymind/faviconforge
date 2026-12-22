@@ -22,7 +22,7 @@ export const fileGroups: readonly FileGroup[] = ["Browser tab", "Phone home scre
 
 /** "/" → "/", "assets/icons" → "/assets/icons/", "https://cdn.x/y" → "https://cdn.x/y/". */
 export function normalizeBasePath(value: string): string {
-  let path = value.trim();
+  let path = value.trim().replaceAll("\\", "/");
   if (!path) return "/";
   if (!/^(https?:)?\/\//i.test(path) && !path.startsWith("/") && !path.startsWith(".")) path = `/${path}`;
   if (!path.endsWith("/")) path += "/";

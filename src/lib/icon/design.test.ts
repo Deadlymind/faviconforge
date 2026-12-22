@@ -132,7 +132,7 @@ describe("tags and manifests", () => {
     expect(buildHtmlSnippet(app, false)).toContain('favicon.ico" sizes="16x16 32x32 48x48"');
   });
   it("normalises folders", () => {
-    expect(["", "icons", "/icons/", "https://cdn.example/x", "./img"].map(normalizeBasePath)).toEqual(["/", "/icons/", "/icons/", "https://cdn.example/x/", "./img/"]);
+    expect(["", "icons", "/icons/", "https://cdn.example/x", "./img", " \\img\\icons"].map(normalizeBasePath)).toEqual(["/", "/icons/", "/icons/", "https://cdn.example/x/", "./img/", "/img/icons/"]);
   });
   it("writes valid manifests", () => {
     const manifest = JSON.parse(buildManifest(app)) as { name: string; short_name: string; icons: { src: string; purpose: string }[] };
