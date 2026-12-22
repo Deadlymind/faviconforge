@@ -84,7 +84,13 @@
   align-items: end;
   align-content: start;
   gap: 8px;
-  margin-inline: -14px;
+  position: relative;
+  max-height: 460px;
+  margin: -6px -20px;
+  padding: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7f8ba0 transparent;
 }
 .cut-strip button {
   display: grid;

@@ -6,14 +6,18 @@ import type { Work } from "./types";
 import { designFile, designFolder, unpackWork } from "./work";
 
 const mostBytes = 60_000_000;
+const tooLarge = "That is more than 60 MB. Icons are small: choose only their files.";
+/** More pictures than any website needs. A whole library of icons would take minutes to draw. */
+const mostPictures = 400;
 /** Files that have to do with icons. Everything else in a ZIP stays packed. */
-const wanted = /\.(ico|cur|png|svg|jpe?g|gif|webp|avif|bmp|webmanifest|json|html?|txt)$/i;
+const isPicture = /\.(ico|cur|png|svg|jpe?g|gif|webp|avif|bmp)$/i;
+const isText = /\.(webmanifest|json|html?|txt)$/i;
 const torn = "The ZIP file is damaged or not complete.";
 const isZip = (bytes: Uint8Array): boolean => bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 
 /** Reads the files, with everything that lies in ZIPs. Throws with a sentence for people. */
 export async function openFiles(files: readonly File[]): Promise<GivenFile[]> {
-  if (files.reduce((sum, { size }) => sum + size, 0) > mostBytes) throw new Error("That is more than 60 MB. Icons are small: choose only their files.");
+  if (files.reduce((sum, { size }) => sum + size, 0) > mostBytes) throw new Error(tooLarge);
   const opened: GivenFile[] = [];
   for (const file of files) {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -27,7 +31,7 @@ export async function openFiles(files: readonly File[]): Promise<GivenFile[]> {
       const inside = unzipSync(bytes, {
         filter: ({ name, originalSize }) => {
           // Our own ZIPs carry the design in a folder: its picture is not an icon of the site.
-          if (!wanted.test(name) || /(^|\/)(__MACOSX|design)\/|(^|\/)\./.test(name)) return false;
+          if (!(isPicture.test(name) || isText.test(name)) || /(^|\/)(__MACOSX|design)\/|(^|\/)\./.test(name)) return false;
           unpacked += originalSize;
           return unpacked < mostBytes;
         },
@@ -36,7 +40,10 @@ export async function openFiles(files: readonly File[]): Promise<GivenFile[]> {
     } catch {
       throw new Error(torn);
     }
+    // Half of a ZIP would be judged as if the rest were missing.
+    if (unpacked >= mostBytes) throw new Error(tooLarge);
   }
+  if (opened.filter(({ name }) => isPicture.test(name)).length > mostPictures) throw new Error("There are more than 400 pictures in it. Choose only the icons of one website.");
   return opened;
 }
 

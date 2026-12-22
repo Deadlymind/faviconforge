@@ -66,7 +66,7 @@ export function DeskBar({ draft, onStartOver, canStartOver }: { draft: Draft; on
       <label className="address">
         <Globe size={17} aria-hidden="true" />
         <span>Site name</span>
-        <input value={app.name} maxLength={60} placeholder={siteName({ ...app, name: "" })} autoComplete="off" data-user-content="" onChange={(event) => changeApp({ name: event.currentTarget.value }, "site-name")} />
+        <input value={app.name} maxLength={60} placeholder={siteName({ ...app, name: "" })} autoComplete="off" dir="auto" data-user-content="" onChange={(event) => changeApp({ name: event.currentTarget.value }, "site-name")} />
       </label>
       <Saved draft={draft} />
       <SendIcon className="btn send" />

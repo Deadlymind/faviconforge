@@ -145,6 +145,23 @@ h3 {
   font-size: 28px;
   line-height: 1.05;
 }
+/* Handjet has Arabic letters as well, so headings stay pixels in Arabic and in Urdu. */
+:root:root:root:root:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) :is(h1, h2, h3, dt, .btn.main) {
+  font-family: var(--pixel);
+  line-height: 1.2;
+}
+/* Other scripts borrow a font. It comes down until its small letters are as high as those of Handjet. */
+:root:is([lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"]) :is(h1, h2, h3, dt, strong, .btn.main) {
+  font-size-adjust: from-font;
+}
+/* Names of files, sizes and what somebody typed keep their own order among words that run the other way. */
+:root[dir="rtl"] :is([data-user-content], .numbers, .needs strong, .old-needs b, .stage-tabs button):not(input) {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
+:root[dir="rtl"] :not(pre) > code {
+  text-align: right;
+}
 p {
   text-wrap: pretty;
 }

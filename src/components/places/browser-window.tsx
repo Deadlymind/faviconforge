@@ -26,17 +26,17 @@ export function BrowserWindow({ theme, icon, found, name, tabs, bookmarks = true
         {others.slice(0, mine).map((site) => (
           <span key={site.title} className="window-tab">
             <PixelIcon name={site.icon} />
-            <span>{site.title}</span>
+            <span dir="auto">{site.title}</span>
           </span>
         ))}
         <span className="window-tab" data-front="">
           {icon}
-          <span>{name}</span>
+          <span dir="auto">{name}</span>
         </span>
         {others.slice(mine).map((site) => (
           <span key={site.title} className="window-tab">
             <PixelIcon name={site.icon} />
-            <span>{site.title}</span>
+            <span dir="auto">{site.title}</span>
           </span>
         ))}
         <Plus size={15} strokeWidth={2} className="window-plus" />

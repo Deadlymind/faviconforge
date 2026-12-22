@@ -116,10 +116,24 @@ export const pictureFile = async (page: Page, width: number, height: number, col
     "base64",
   );
 
-/** Makes every word that would be translated 40 % longer. Names of files and what people typed stay. */
-export const stretch = (page: Page) =>
-  page.evaluate(() => {
+/**
+ * Makes every word that would be translated 40 % longer, or puts words of another script in its place.
+ * Names of files and what people typed stay.
+ */
+export const stretch = (page: Page, script: readonly string[] = [], between = " ") =>
+  page.evaluate(([others, gap]) => {
+    let at = 0;
     const skip = "[data-kit], [data-user-content], .brand, script, style, noscript, code, pre";
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node instanceof Element && node.matches(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeType === Node.TEXT_NODE) node.nodeValue = (node.nodeValue ?? "").replace(/(?<=^|\s)\p{L}{3,}(?=$|[\s,:;?]|\.(?:\s|$))/gu, (word) => word + word.slice(1, 1 + Math.ceil(word.length * 0.4)));
-  });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const text = node.nodeValue ?? "";
+      if (!others.length) node.nodeValue = text.replace(/(?<=^|\s)\p{L}{3,}(?=$|[\s,:;?]|\.(?:\s|$))/gu, (word) => word + word.slice(1, 1 + Math.ceil(word.length * 0.4)));
+      // Words of the other script are there already: this text has its translation.
+      else if (/[a-z]{3}/i.test(text) && !/[^\u0000-\u024f\u2000-\u22ff]/.test(text))
+        node.nodeValue = text
+          .split(/\s+/)
+          .map((word) => (/^[a-z]{3}/i.test(word) ? others[(at += 1) % others.length] : word))
+          .join(gap);
+    }
+  }, [script, between] as const);

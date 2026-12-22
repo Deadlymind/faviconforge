@@ -98,6 +98,7 @@ export function ColourField({ label, value, onChange }: { label: string; value: 
         />
         <input
           type="text"
+          dir="ltr"
           className="field"
           value={typed ?? value}
           aria-labelledby={`${id} ${id}hex`}

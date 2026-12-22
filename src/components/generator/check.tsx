@@ -23,7 +23,7 @@ function Strip({ theme, sheet, name }: { theme: "light" | "dark"; sheet: Sheet |
   return (
     <span className="strip" data-theme={theme} data-user-content="">
       {sheet ? <Drawn sheet={sheet} purpose="tab" size={dense ? 32 : 16} shown={16} className="crisp" /> : <FirstIcon size={16} />}
-      <span>{name}</span>
+      <span dir="auto">{name}</span>
     </span>
   );
 }

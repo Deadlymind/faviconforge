@@ -187,9 +187,6 @@
 .places input[type="range"]::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--on-ember) var(--at), color-mix(in srgb, var(--on-ember) 45%, transparent) var(--at));
 }
-[dir="rtl"] .places input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to left, var(--on-ember) var(--at), color-mix(in srgb, var(--on-ember) 45%, transparent) var(--at));
-}
 .places input[type="range"]::-webkit-slider-thumb {
   background: #1a2130;
 }

@@ -200,8 +200,8 @@ test.describe("generator", () => {
     expect([1, 6].map((x) => hexAt(small, 16, x, 14))).toEqual(["#ffffff", "#ffffff"]);
     expect(hexAt(small, 16, 8, 1)).toBe("transparent");
     const inIco = decodeIco(zip["favicon.ico"]);
-    expect(inIco.map(({ width }) => width)).toEqual([48, 32, 16]);
-    expect(Array.from(inIco[2].pixels ?? [])).toEqual(small);
+    expect(inIco.map(({ width }) => width)).toEqual([16, 32, 48]);
+    expect(Array.from(inIco[0].pixels ?? [])).toEqual(small);
     expect(hexAt(inIco[1].pixels ?? [], 32, 3, 29)).toBe("#0a6c80");
     expect(["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"].map((name) => pngSize(zip[name])[0])).toEqual([180, 192, 512, 512]);
     expect(JSON.parse(read(zip["site.webmanifest"]))).toMatchObject({ name: "Soup of the Day" });
@@ -387,7 +387,7 @@ test.describe("generator", () => {
       return found === colour ? [] : [`${x},${y}: ${colour} is ${found}`];
     });
     expect(wrong).toEqual([]);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.keyboard.press("Control+z");
     await expect(page.getByText("sample-bolt.svg")).toBeVisible();
     await expect(page.getByText("1 pixel painted by you")).toBeVisible();
   });
@@ -518,7 +518,7 @@ test.describe("inspector", () => {
     await expect(page.getByText("homepage-1999.png")).toBeVisible();
     const zip = await filesIn(await downloadZip(page));
     // The two old pictures are in the new file as they were, pixel for pixel.
-    const [, new32, new16] = decodeIco(zip["favicon.ico"]);
+    const [new16, new32] = decodeIco(zip["favicon.ico"]);
     const seen = (pixels: ArrayLike<number> | undefined) => Array.from({ length: (pixels?.length ?? 0) / 4 }, (_, index) => (pixels?.[index * 4 + 3] ? Array.from({ length: 4 }, (_, channel) => pixels[index * 4 + channel]).join() : ""));
     expect(seen(new16.pixels)).toEqual(seen(small.pixels));
     expect(seen(new32.pixels)).toEqual(seen(large.pixels));
@@ -563,7 +563,20 @@ test.describe("inspector", () => {
     const many = Object.fromEntries(Array.from({ length: 120 }, (_, index) => [`icons/a-rather-long-name-for-an-icon-${index + 1}.ico`, encodeIco([plain(16 + (index % 3) * 16)])]));
     await choose(page, pickButton, { name: "many.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(many)) });
     await expect(page.locator(".cut-strip li")).toHaveCount(120);
+    await expect(page.getByText(/^120 pictures, \d+ KB$/)).toBeVisible();
+    // The largest one is chosen. It is the last, and in sight all the same. What is missing is not far below.
+    await expect(page.locator(".cut-strip [aria-pressed=true]")).toBeInViewport();
+    expect((await page.getByRole("heading", { name: "5 of 8 sizes are missing" }).boundingBox())?.y).toBeLessThan(1100);
     expect(await overflow(page)).toEqual([]);
+    // A file name in the list of the needs leads back up to its picture.
+    await page.getByRole("button", { name: "a-rather-long-name-for-an-icon-2.ico" }).last().click();
+    await expect(page.locator(".cut-front")).toBeInViewport();
+    await expect(page.locator(".cut-strip [aria-pressed=true]")).toBeInViewport();
+    // A whole library of icons is refused, and says why.
+    const library = Object.fromEntries(Array.from({ length: 401 }, (_, index) => [`${index}.svg`, new TextEncoder().encode("<svg/>")]));
+    await choose(page, pickButton, { name: "library.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(library)) });
+    await expect(page.getByText("There are more than 400 pictures in it.")).toBeVisible();
+    await expect(page.locator(".cut-strip li")).toHaveCount(120);
     await page.screenshot({ path: `${pictures}/inspector-many.jpg`, fullPage: true, ...shot });
     await choose(page, pickButton, { name: "poor.zip", mimeType: "application/zip", buffer: Buffer.from(poor) });
     await expect(page.getByRole("heading", { name: "2 of 8 sizes are missing" })).toBeVisible();
@@ -665,9 +678,11 @@ test("Chrome asks for favicon.svg and for nothing else", async ({ page }) => {
   const head = read(zip["head.html"]);
   // Next.js writes its own tags. It measures the first picture in the ICO for them.
   const { width } = decodeIco(zip["favicon.ico"])[0];
-  const next = (size: number) => `<link rel="icon" href="/favicon.ico" sizes="${size}x${size}" type="image/x-icon"><link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml">`;
-  const photo = head.replace(/.*favicon\.svg.*\n/, "");
-  const pages: Record<string, string> = { html: head, next: next(width), "next-16": next(16), "old-tags": head.replace('ico" sizes="32x32"', 'ico" sizes="16x16 32x32 48x48"'), photo: photo.replace('ico" sizes="32x32"', 'ico" sizes="16x16 32x32 48x48"'), "photo-32": photo };
+  const pages: Record<string, string> = {
+    html: head,
+    next: `<link rel="icon" href="/favicon.ico" sizes="${width}x${width}" type="image/x-icon"><link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml">`,
+    "old-tags": head.replace('ico" sizes="32x32"', 'ico" sizes="16x16 32x32 48x48"'),
+  };
   const asked: Record<string, string[]> = Object.fromEntries(Object.keys(pages).map((name) => [name, []]));
   const server = createServer((request, response) => {
     const [, folder, name = ""] = (request.url ?? "").split("/");
@@ -689,6 +704,88 @@ test("Chrome asks for favicon.svg and for nothing else", async ({ page }) => {
   expect(asked).toMatchObject({ html: ["favicon.svg"], next: ["favicon.svg"] });
   // These tags named all three sizes. Chrome went on to the ICO, and the dark version was never seen.
   expect(asked["old-tags"]).toEqual(["favicon.svg", "favicon.ico"]);
+});
+
+// Every script has letters of another height and width, and some of them run from right to left.
+const scripts = {
+  ar: "أيقونة صغيرة لكل موقع افتح الصورة ثم اختر اللون المناسب",
+  ur: "ٹیب میں چھوٹا آئیکن بڑی فائل ڈاؤن لوڈ کریں رنگ چنیں",
+  hi: "छोटा आइकन हर वेबसाइट के लिए चित्र खोलें रंग चुनें और बदलें",
+  uk: "маленький значок для кожного сайту відкрити зображення вибрати колір",
+  ja: "画像 小さな アイコ サイズ 選ぶ 開く 色を タブで ファイ 変える",
+} as const;
+test("every script fits, and headings are made of pixels where the font has the letters", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const wide: string[] = [];
+  for (const small of [false, true]) {
+    const context = await browser.newContext({ viewport: small ? sizes.phone : sizes.desktop, isMobile: small, hasTouch: small });
+    const page = await context.newPage();
+    for (const [lang, sample] of Object.entries(scripts)) {
+      for (const route of ["/", "/generator/", "/inspector/"]) {
+        await page.goto(`${route}?lang=${lang}`);
+        await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+        await settle(page, 300);
+        await stretch(page, sample.split(" "), lang === "ja" ? "" : " ");
+        await settle(page, 300);
+        const where = `${lang}-${small ? "phone-" : ""}${nameOf(route)}`;
+        for (const found of await overflow(page)) wide.push(`${where}: ${found}`);
+        await page.screenshot({ path: `${pictures}/script-${where}.jpg`, fullPage: true, ...shot });
+      }
+      if (small || lang === "ja" || lang === "hi") continue;
+      // A letter that the font does not have looks the same with and without it.
+      const lacking = await page.evaluate(async (letters) => {
+        const own = getComputedStyle(document.documentElement).getPropertyValue("--font-handjet").split(",")[0];
+        await document.fonts.load(`40px ${own}`, letters);
+        const draw = (font: string, letter: string) => {
+          const canvas = Object.assign(document.createElement("canvas"), { width: 60, height: 60 });
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return "";
+          ctx.font = `40px ${font}`;
+          ctx.fillText(letter, 10, 42);
+          return canvas.toDataURL();
+        };
+        return [...new Set(letters)].filter((letter) => letter.trim() && draw(`${own}, serif`, letter) === draw("serif", letter));
+      }, `${sample}${lang === "ur" ? "پچژکگٹڈڑںےہھی" : lang === "ar" ? "ابتثجحخدذرزسشصضطظعغفقكلمنهويءأإؤئةى" : "ґєіїҐЄІЇ"}`);
+      expect(lacking, lang).toEqual([]);
+    }
+    await context.close();
+  }
+  expect(wide).toEqual([]);
+});
+
+// An experiment: how often does a reload lose what was typed just before?
+test("measures what a reload loses", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const lost: Record<string, string[]> = {};
+  const letters = [..."ABCDEFGHIJKL"];
+  for (const [name, route, label, pause, again] of [
+    ["home, first visit", "/", "Letters or an emoji", 0, false],
+    ["home, first visit, 700 ms later", "/", "Letters or an emoji", 690, false],
+    ["home, same visitor", "/", "Letters or an emoji", 0, true],
+    ["generator, first visit", "/generator/", "Text", 0, false],
+  ] as const) {
+    lost[name] = [];
+    let context = await browser.newContext();
+    let page = await context.newPage();
+    await open(page, route);
+    for (const letter of letters) {
+      const field = page.getByRole("textbox", { name: label, exact: true });
+      await field.fill(letter);
+      await expect(field).toHaveValue(letter);
+      if (pause) await page.waitForTimeout(pause);
+      await page.reload();
+      await settle(page, 500);
+      const found = await field.inputValue();
+      if (found !== letter) lost[name].push(`${letter} is ${found}`);
+      if (again) continue;
+      await context.close();
+      context = await browser.newContext();
+      page = await context.newPage();
+      await open(page, route);
+    }
+    await context.close();
+  }
+  note("lost-on-reload.json", lost);
 });
 
 // Other languages need more room than English, and some phones are small.

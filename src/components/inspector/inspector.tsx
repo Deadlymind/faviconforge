@@ -5,7 +5,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { fileName, readableSize, save, toast, useCommands, useIntake } from "@/kit";
 import { sendWork, takeFiles } from "@/lib/handover";
-import { useSay } from "@/lib/hooks";
+import { calm, useSay } from "@/lib/hooks";
 import { glance } from "@/lib/icon/bring";
 import { bestSource, type Found, front, inspect, type Report } from "@/lib/icon/inspect";
 import { canvasOf, designIn, lookInto, openFiles, pixelsOf } from "@/lib/icon/open";
@@ -79,6 +79,24 @@ export function Inspector() {
   const { pictures, needs, problems, others } = report;
   const picture = pictures.find(({ id }) => id === chosen) ?? front(report);
   const several = pictures.some(({ file }) => file !== pictures[0].file);
+
+  // With many pictures the strip scrolls. The chosen one is always in sight.
+  const cut = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLUListElement>(null);
+  const shownId = picture?.id;
+  useEffect(() => {
+    const box = strip.current;
+    const one = box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!box || !one || !shownId) return;
+    const { offsetTop: top, offsetHeight: height } = one;
+    if (top < box.scrollTop || top + height > box.scrollTop + box.clientHeight) box.scrollTop = top - (box.clientHeight - height) / 2;
+  }, [opened, shownId]);
+  /** From the list below, which may be a long way down. */
+  const look = (id: string) => {
+    setChosen(id);
+    const at = cut.current;
+    if (at && at.getBoundingClientRect().top < 0) at.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+  };
 
   const open = async (files: File[]) => {
     if (!files.length) return;
@@ -173,19 +191,23 @@ export function Inspector() {
           </button>
         </div>
       </div>
-      <section className="cut-open" aria-label="Pictures in the file">
+      <section ref={cut} className="cut-open" aria-label="Pictures in the file">
         <div className="cut-front">{picture ? picture.broken ? <p>This picture is damaged and cannot be shown.</p> : <Shown key={picture.id} found={picture} shown={448} /> : <p>There is no picture in it.</p>}</div>
         <div className="cut-about">
           <p className="cut-name" translate="no">
             <strong className="pixel" data-user-content="">
               {name}
             </strong>
-            <span>{sample ? say("A sample, built like an icon of 1999. Drop your own file anywhere on this page.") : readableSize(opened.bytes)}</span>
+            <span>{sample ? say("A sample, built like an icon of 1999. Drop your own file anywhere on this page.") : pictures.length > 1 ? say("{count} pictures, {size}", { count: pictures.length, size: readableSize(opened.bytes) }) : readableSize(opened.bytes)}</span>
           </p>
           {picture ? (
             <div className="cut-chosen">
               <p data-user-content="">
-                {baseName(picture.file) === name ? "" : `${baseName(picture.file)}: `}
+                {baseName(picture.file) === name ? null : (
+                  <>
+                    <bdi>{baseName(picture.file)}</bdi>:{" "}
+                  </>
+                )}
                 {about(picture)}
               </p>
               <button type="button" className="btn small" disabled={picture.broken} onClick={() => void download(picture)}>
@@ -195,7 +217,7 @@ export function Inspector() {
             </div>
           ) : null}
         </div>
-        <ul className="cut-strip">
+        <ul ref={strip} className="cut-strip">
           {pictures.map((found) => (
             <li key={found.id}>
               <button type="button" aria-pressed={found === picture} aria-label={about(found)} title={found.file} onClick={() => setChosen(found.id)}>
@@ -221,7 +243,7 @@ export function Inspector() {
                 <strong>{title}</strong>
                 <span>{where}</span>
                 {found ? (
-                  <button type="button" className="needs-file" data-user-content="" onClick={() => setChosen(found.id)}>
+                  <button type="button" className="needs-file" data-user-content="" onClick={() => look(found.id)}>
                     {baseName(found.file)}
                   </button>
                 ) : null}

@@ -36,7 +36,7 @@ export function Phone({ icon, name, launcher, count = 12, label }: Props) {
       <span className="phone-tile" style={{ background: app.tile }}>
         <PixelIcon name={app.icon} size={40} />
       </span>
-      <span>{app.name}</span>
+      <span dir="auto">{app.name}</span>
     </span>
   ));
   tiles.splice(
@@ -44,7 +44,7 @@ export function Phone({ icon, name, launcher, count = 12, label }: Props) {
     0,
     <span key="mine" className="phone-app" data-mine="">
       <span className="phone-tile">{icon}</span>
-      <span>{name}</span>
+      <span dir="auto">{name}</span>
     </span>,
   );
   return (

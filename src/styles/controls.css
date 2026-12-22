@@ -28,6 +28,11 @@
   background: transparent;
   color: var(--muted);
 }
+/* The rules for other languages would let a button shrink until its letters stand on top of each other. */
+:root .btn {
+  min-width: min-content;
+  overflow-wrap: normal;
+}
 .btn svg {
   flex: none;
 }
@@ -191,9 +196,6 @@ input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   background: linear-gradient(to right, var(--ink) var(--at), var(--line) var(--at));
 }
-[dir="rtl"] input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to left, var(--ink) var(--at), var(--line) var(--at));
-}
 input[type="range"]::-moz-range-track {
   height: 4px;
   background: var(--line);
@@ -267,6 +269,7 @@ input[type="range"]::-moz-range-thumb {
 /* One of several. The chosen one is the tab in front. */
 .choices {
   display: flex;
+  flex-wrap: wrap;
   padding: 3px;
   border-radius: var(--notch);
   background: var(--chrome-2);
@@ -283,8 +286,6 @@ input[type="range"]::-moz-range-thumb {
   font-size: 15px;
   line-height: 1.15;
   text-align: center;
-  hyphens: auto;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .choices label:hover {
@@ -350,15 +351,15 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Ready-made pairs of colours: a tile with its mark. */
+/* All of them in one row, however narrow the place is. */
 .swatches {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 40px));
   gap: 8px;
 }
 .swatches button {
   position: relative;
-  width: 40px;
-  height: 40px;
+  aspect-ratio: 1;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--ink) 38%, transparent);
 }

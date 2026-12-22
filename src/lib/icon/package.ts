@@ -38,9 +38,7 @@ async function iconFiles(sheet: Sheet, dark: Sheet | null, includeSvg: boolean):
   const base = (name: string, group: FileGroup, purpose: string) => ({ name, path: sheet.mark ? `${sheet.mark.id}/${name}` : name, site: sheet.mark?.id ?? null, group, purpose });
   const png = async (name: string, purpose: Purpose, size: number, group: FileGroup, what: string): Promise<PackageFile> => ({ ...base(name, group, what), sizes: [size], mime: "image/png", bytes: await canvasToPng(sheet.canvas(purpose, size)) });
   const svg = includeSvg ? buildSvg(sheet, dark) : null;
-  // The largest one first: Next.js takes the size for its tag from the first picture, and Chrome leaves
-  // favicon.svg aside for an ICO that says 16x16.
-  const ico = encodeIco([48, 32, 16].map((size) => ({ width: size, height: size, data: sheet.data("tab", size) })));
+  const ico = encodeIco([16, 32, 48].map((size) => ({ width: size, height: size, data: sheet.data("tab", size) })));
   return [
     { ...base(FILES.ico, "Browser tab", "Classic favicon, three sizes in one file"), sizes: [16, 32, 48], mime: "image/x-icon", bytes: ico },
     ...(svg ? [{ ...base(FILES.svg, "Browser tab", "Vector favicon, sharp at any size"), sizes: [], mime: "image/svg+xml", bytes: text(svg) }] : []),

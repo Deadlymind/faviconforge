@@ -139,11 +139,11 @@ function Site() {
     <div className="site-form">
       <label className="stack">
         <span className="label">Site name</span>
-        <input className="field" value={app.name} maxLength={60} placeholder={siteName({ ...app, name: "" })} autoComplete="off" data-user-content="" onChange={(event) => changeApp({ name: event.currentTarget.value }, "site-name")} />
+        <input className="field" value={app.name} maxLength={60} placeholder={siteName({ ...app, name: "" })} autoComplete="off" dir="auto" data-user-content="" onChange={(event) => changeApp({ name: event.currentTarget.value }, "site-name")} />
       </label>
       <label className="stack">
         <span className="label">Short name (under the home screen icon)</span>
-        <input className="field" value={app.shortName} maxLength={30} placeholder={siteName(app)} autoComplete="off" data-user-content="" onChange={(event) => changeApp({ shortName: event.currentTarget.value }, "short-name")} />
+        <input className="field" value={app.shortName} maxLength={30} placeholder={siteName(app)} autoComplete="off" dir="auto" data-user-content="" onChange={(event) => changeApp({ shortName: event.currentTarget.value }, "short-name")} />
       </label>
       {(app.shortName.trim() || app.name.trim()).length > 12 ? <p className="hint">Phones cut names after about 12 letters.</p> : null}
       <label className="stack">
