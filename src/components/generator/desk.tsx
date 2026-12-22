@@ -1,0 +1,164 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { plural, t } from "@/i18n";
+import { toast, useCommands, useHistory, useIntake } from "@/kit";
+import { sendFiles } from "@/lib/handover";
+import { useDense, useSay } from "@/lib/hooks";
+import { kindOf, pictureTypes, samplePicture } from "@/lib/icon/assets";
+import { bringPicture } from "@/lib/icon/bring";
+import { countTouched, untouched } from "@/lib/icon/pixels";
+import { makeSheet } from "@/lib/icon/sheet";
+import { darkened, type IconDesign, type Picture, type Work } from "@/lib/icon/types";
+import { emptyWork, unpackWork } from "@/lib/icon/work";
+import { tabPicture, wear } from "@/lib/live";
+import { usePackage } from "@/lib/use-package";
+import { useDrawing } from "@/lib/use-sheet";
+import { useLocale } from "@/use-locale";
+import { DeskBar } from "./bar";
+import { Check } from "./check";
+import { type Desk as DeskValue, DeskContext, type Pane, type View } from "./desk-context";
+import { DesignPanel } from "./design-panel";
+import { PhoneNav, Peek } from "./phone-parts";
+import { PackagePanel } from "./package-panel";
+import { Stage, views } from "./stage";
+import { forgetOld, useOpening } from "./use-opening";
+
+/** Whether both designs show the same mark. Colours, size and place do not count. */
+const sameMark = (a: IconDesign, b: IconDesign): boolean => a.source === b.source && (a.source === "emoji" ? a.emoji === b.emoji : a.source === "image" || (a.text === b.text && a.fontId === b.fontId && a.fontWeight === b.fontWeight));
+const paintedIn = ({ touches }: Work): number => countTouched(touches[16]) + countTouched(touches[32]);
+
+export function Desk() {
+  useLocale();
+  const say = useSay();
+  const router = useRouter();
+  const history = useHistory<Work>(emptyWork);
+  const { value: work, set, undo, redo, canUndo, canRedo } = history;
+  const draft = useOpening(history);
+  const drawing = useDrawing(work);
+  const built = usePackage(work, drawing);
+  const [view, show] = useState<View>("16");
+  const [pane, setPane] = useState<Pane>("paint");
+
+  const change = useCallback<DeskValue["change"]>(
+    (next, label) =>
+      set((now) => {
+        const design = { ...now.design, ...(typeof next === "function" ? next(now.design) : next) };
+        // Pixels painted over the old mark mean nothing on another one.
+        const touches = paintedIn(now) && !sameMark(now.design, design) ? { 16: untouched, 32: untouched } : now.touches;
+        return { ...now, design, touches };
+      }, label),
+    [set],
+  );
+  const changeApp = useCallback<DeskValue["changeApp"]>((next, label) => set((now) => ({ ...now, app: { ...now.app, ...next } }), label), [set]);
+
+  // Painted pixels that go with their mark are not taken away in silence.
+  const before = useRef(work);
+  useEffect(() => {
+    const [old, now] = [before.current, work];
+    before.current = work;
+    const lost = paintedIn(old);
+    if (lost && !paintedIn(now) && now.design !== old.design && !sameMark(old.design, now.design)) {
+      toast(plural(lost, "Removed {count} painted pixel", "Removed {count} painted pixels"), { description: t("They belonged to the mark that was here before."), action: { label: t("Undo"), onClick: undo } });
+    }
+  }, [work, undo]);
+
+  const bring = useCallback(
+    async (picture: Picture) => {
+      try {
+        const place = await bringPicture(picture);
+        set(place);
+      } catch (error) {
+        toast.error(t(error instanceof Error ? error.message : "The image could not be opened."));
+      }
+    },
+    [set],
+  );
+  const takeSample = useCallback(() => void bring(samplePicture()), [bring]);
+
+  const take = async ([file]: File[]) => {
+    if ((await kindOf(file)) !== "zip") {
+      await bring({ name: file.name, blob: file });
+      return;
+    }
+    try {
+      const { unzipSync } = await import("fflate");
+      const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: ({ name }) => name.startsWith("design/") });
+      const opened = unpackWork(new Map(Object.entries(files).map(([name, bytes]) => [name, new Uint8Array(bytes)])));
+      if (opened) {
+        set(opened);
+        toast.success(t("Opened the design in {name}", { name: file.name }), { action: { label: t("Undo"), onClick: undo } });
+        return;
+      }
+      // A set of icons that was not made here: the page that takes such files apart is another one.
+      sendFiles([file]);
+      toast(t("There is no design in {name}", { name: file.name }), { description: t("So here are the icons that are in it.") });
+      router.push("/inspector/");
+    } catch {
+      toast.error(t("{name} could not be opened", { name: file.name }), { description: t("The ZIP file is damaged or not complete.") });
+    }
+  };
+  const intake = useIntake({ accept: `${pictureTypes},.zip,application/zip`, onFiles: (files) => void take(files), dropText: say("Drop a picture, or a ZIP from here to go on with it") });
+  const { pick } = intake;
+
+  const startOver = useCallback(() => {
+    if (work === emptyWork) return;
+    set(emptyWork);
+    forgetOld();
+    toast(t("Started over"), { action: { label: t("Undo"), onClick: undo } });
+  }, [work, set, undo]);
+
+  // The browser tab wears the icon as long as somebody works on it.
+  const dense = useDense();
+  const mine = work !== emptyWork;
+  const size = view === "32" || (dense && view !== "16") ? 32 : 16;
+  useEffect(() => {
+    if (!drawing) return;
+    const timer = setTimeout(() => wear(mine ? tabPicture(drawing.sheet, size) : null), 60);
+    return () => clearTimeout(timer);
+  }, [drawing, mine, size]);
+  useEffect(() => () => wear(null), []);
+
+  const night = useMemo(() => (drawing?.look.design.dark.enabled ? makeSheet({ ...drawing.look, design: darkened(drawing.look.design) }, drawing.assets) : null), [drawing]);
+
+  const file = say("File");
+  const edit = say("Edit");
+  useCommands([
+    { id: "download", title: say("Download ZIP"), group: file, keys: "mod+s", run: () => void built.download("standard"), whileWriting: true },
+    { id: "download-next", title: say("Download the ZIP for Next.js"), group: file, run: () => void built.download("next") },
+    { id: "open", title: say("Open a picture or a ZIP"), group: file, keys: "mod+o", run: pick, whileWriting: true },
+    { id: "sample", title: say("Try a sample picture"), group: file, run: takeSample },
+    { id: "undo", title: say("Undo"), group: edit, keys: "mod+z", run: undo, when: canUndo },
+    { id: "redo", title: say("Redo"), group: edit, keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
+    { id: "start-over", title: say("Start over"), group: edit, run: startOver, when: mine },
+    ...views.map(({ id, title }, index) => ({
+      id: `view-${id}`,
+      title: say("Show: {view}", { view: say(title) }),
+      group: say("View"),
+      keys: String(index + 1),
+      run: () => {
+        show(id);
+        setPane("paint");
+      },
+    })),
+  ]);
+
+  const desk = useMemo<DeskValue>(() => ({ work, history, drawing, night, built, view, show, change, changeApp, pick, takeSample }), [work, history, drawing, night, built, view, change, changeApp, pick, takeSample]);
+  return (
+    <DeskContext value={desk}>
+      <main id="main" tabIndex={-1} className="desk" data-pane={pane}>
+        <h1 className="unseen">Favicon generator</h1>
+        {intake.field}
+        <DeskBar draft={draft} onStartOver={startOver} canStartOver={mine} />
+        <Peek />
+        <DesignPanel />
+        <Stage />
+        <div className="desk-side">
+          <Check />
+          <PackagePanel />
+        </div>
+        <PhoneNav pane={pane} onPane={setPane} />
+      </main>
+    </DeskContext>
+  );
+}

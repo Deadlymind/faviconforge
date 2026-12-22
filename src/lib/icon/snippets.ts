@@ -16,6 +16,10 @@ export const FILES = {
   head: "head.html",
 } as const;
 
+export type FileGroup = "Browser tab" | "Phone home screen" | "Installed web app" | "Setup";
+/** The files are listed under these headings. */
+export const fileGroups: readonly FileGroup[] = ["Browser tab", "Phone home screen", "Installed web app", "Setup"];
+
 /** "/" → "/", "assets/icons" → "/assets/icons/", "https://cdn.x/y" → "https://cdn.x/y/". */
 export function normalizeBasePath(value: string): string {
   let path = value.trim();

@@ -1,12 +1,11 @@
 /* Pixels, large enough to touch. */
 .board {
-  --cell: 32px;
   --gap: 2px;
   width: max-content;
 }
 .board-cells {
   display: grid;
-  grid-template: repeat(var(--size), var(--cell)) / repeat(var(--size), var(--cell));
+  grid-template: repeat(var(--size), var(--cell, 32px)) / repeat(var(--size), var(--cell, 32px));
   position: relative;
   cursor: crosshair;
   user-select: none;

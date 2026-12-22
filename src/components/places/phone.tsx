@@ -16,7 +16,7 @@ const apps: readonly { icon: Art; name: string; tile: string }[] = [
   { icon: "fish", name: "Fish", tile: "#d5f1f4" },
 ];
 
-export type Launcher = "ios" | "circle" | "squircle" | "rounded" | "square";
+export type Launcher = "ios" | "circle" | "squircle" | "rounded";
 
 type Props = {
   /** The visitor's icon, 60 px wide. */

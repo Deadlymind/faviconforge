@@ -25,10 +25,13 @@ async function take(kind: Kind): Promise<unknown> {
   return parcel && Date.now() - parcel.at < fresh ? parcel.content : undefined;
 }
 
-export const sendWork = (work: Work): void => send("work", work);
-export const takeWork = async (): Promise<Work | null> => {
+/** The page the work comes from. */
+export type From = "home" | "inspector";
+export const sendWork = (work: Work, from: From): void => send("work", { work, from });
+export const takeWork = async (): Promise<{ work: Work; from: From } | null> => {
   const content = await take("work");
-  return content ? readWork(content) : null;
+  if (typeof content !== "object" || content === null || !("work" in content)) return null;
+  return { work: readWork(content.work), from: "from" in content && content.from === "inspector" ? "inspector" : "home" };
 };
 export const sendFiles = (files: readonly File[]): void => send("files", files);
 export const takeFiles = async (): Promise<File[]> => {

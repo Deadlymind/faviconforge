@@ -33,7 +33,7 @@ export function OldFile({ onPick }: { onPick: () => void }) {
           {needs.map(({ id, title, found }) => (
             <li key={id} data-found={found ? "" : undefined}>
               {found ? <Check size={17} strokeWidth={2.5} aria-hidden="true" /> : <X size={17} strokeWidth={2.5} aria-hidden="true" />}
-              <span className="pixel">{title}</span>
+              <b>{title}</b>
             </li>
           ))}
         </ul>

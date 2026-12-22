@@ -1,9 +1,16 @@
 /* Hero: a sentence with a field in it, and the squares that come out of it. */
 .hero {
-  --cell: clamp(28px, round(down, min(100svh - 372px, 40vw) / 16, 1px), 40px);
+  --cell: clamp(28px, round(down, min(100svh - 388px, 40vw) / 16, 1px), 40px);
   max-width: 1500px;
   margin-inline: auto;
   padding: clamp(24px, 3.4vh, 44px) var(--side) 72px;
+}
+.hero-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 40px;
 }
 .hero h1 {
   font-size: clamp(56px, 9.6vw, 148px);
@@ -76,13 +83,11 @@
 .squares {
   display: grid;
   grid-template-columns: auto 512px minmax(180px, 1fr);
-  align-items: end;
+  align-items: start;
   gap: 28px clamp(28px, 3.4vw, 56px);
 }
 .squares .board {
-  --gap: 2px;
   margin: -1px;
-  --cell: inherit;
 }
 .squares-note {
   display: flex;
@@ -108,10 +113,10 @@
   font-size: 15px;
   line-height: 1.35;
 }
-.true-size .pixel {
-  font-weight: 600;
-  font-size: 26px;
-  line-height: 1.1;
+.true-size b {
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.3;
 }
 .true-size code {
   grid-column: 1 / -1;
@@ -125,22 +130,18 @@
 .squares-side {
   display: grid;
   gap: 26px;
-  align-self: stretch;
-  align-content: space-between;
+  align-content: start;
 }
 .squares-small {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 18px 28px;
+  gap: 22px 28px;
 }
 .swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.swatches legend {
-  margin-block-end: 8px;
 }
 .swatches button {
   position: relative;
@@ -166,7 +167,8 @@
 
 /* On a field of ember: a window full of tabs, and a phone. */
 .places {
-  padding: clamp(56px, 7vw, 104px) max(var(--side), calc((100vw - 1500px) / 2 + var(--side))) clamp(56px, 6vw, 96px);
+  overflow: clip;
+  padding: clamp(56px, 7vw, 104px) max(var(--side), calc((100vw - 1500px) / 2 + var(--side))) 0;
   background: var(--ember);
   color: var(--on-ember);
   --focus: var(--on-ember);
@@ -237,24 +239,30 @@
   display: grid;
   grid-template-columns: 1fr 300px;
   align-items: end;
-  margin-block: clamp(32px, 4.5vw, 60px) clamp(32px, 4vw, 56px);
+  margin-block-start: clamp(32px, 4.5vw, 60px);
 }
 .places-scene .window {
   grid-column: 1 / -1;
   grid-row: 1;
   align-self: start;
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 .places-scene .phone {
   grid-column: 2;
   grid-row: 1;
   z-index: 1;
-  margin-block: 132px -36px;
+  margin-block-start: 132px;
   margin-inline-end: 36px;
 }
 .places-list {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 28px 40px;
+  gap: 28px 44px;
+  max-width: 1500px;
+  margin-inline: auto;
+  padding: clamp(36px, 4vw, 60px) var(--side) 0;
 }
 .places-list dt {
   font-family: var(--pixel);
@@ -263,18 +271,14 @@
   line-height: 1;
 }
 .places-list dd {
-  margin: 8px 0 0;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.42;
+  margin: 10px 0 0;
 }
 .places-list code {
   display: block;
-  margin-block-start: 6px;
+  margin-block-start: 8px;
+  color: var(--muted);
   font: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
+  font-size: 15px;
 }
 
 /* The package */
@@ -420,9 +424,8 @@
   align-items: center;
   gap: 7px;
 }
-.old-needs .pixel {
+.old-needs b {
   font-weight: 600;
-  font-size: 25px;
 }
 .old-needs svg {
   color: #ff9a70;
@@ -461,14 +464,17 @@
   .old {
     grid-template-columns: 1fr;
   }
+  /* A desktop window does not get narrower on a phone: it goes on beyond the edge. */
   .places-scene {
     grid-template-columns: 1fr;
   }
+  .places-scene .window {
+    width: 820px;
+  }
   .places-scene .phone {
     grid-column: 1;
-    grid-row: 2;
+    margin: 268px 0 0;
     justify-self: center;
-    margin: -40px 0 -20px;
   }
 }
 @media (max-width: 760px) {
@@ -479,14 +485,33 @@
   .hero h1 {
     font-size: clamp(50px, 17.4vw, 96px);
   }
+  /* The board follows the headline at once. What explains it comes after it. */
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-words,
   .squares {
-    grid-template-columns: 1fr;
+    display: contents;
+  }
+  .hero-title {
+    margin-block-end: 18px;
+  }
+  .hero-buttons {
+    order: 1;
+    margin-block-start: 14px;
+  }
+  .hero-words p {
+    order: 2;
+    flex: none;
+    margin-block-start: 26px;
+  }
+  .squares-side {
+    order: 3;
+    margin-block-start: 34px;
   }
   .squares .board {
     --gap: 1.5px;
-  }
-  .hero-words {
-    gap: 18px;
   }
   .hero-buttons,
   .hero-buttons .main {
@@ -502,8 +527,5 @@
 @media (max-width: 560px) {
   .places-list {
     grid-template-columns: 1fr;
-  }
-  .places-list dd {
-    font-size: 18.7px;
   }
 }

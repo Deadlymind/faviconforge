@@ -1,5 +1,5 @@
 "use client";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { calm, useSay } from "@/lib/hooks";
 import { cssColour, line, pixelAt } from "@/lib/icon/pixels";
 
@@ -24,10 +24,10 @@ type Props = {
   hint: string;
   /** The page scrolls when a finger moves up or down over the board. */
   scrolls?: boolean;
-  /** The line through the middle that a mirror stands on. */
-  axis?: boolean;
+  /** The lines through the middle that mirrors stand on. */
+  axisX?: boolean;
+  axisY?: boolean;
   className?: string;
-  children?: ReactNode;
 };
 
 const colourAt = (data: ArrayLike<number>, cell: number): string => {
@@ -36,7 +36,7 @@ const colourAt = (data: ArrayLike<number>, cell: number): string => {
 };
 
 /** The icon as large squares. They are flipped by click, drag, finger or keyboard. */
-export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, scrolls = false, axis = false, className = "", children }: Props) {
+export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, scrolls = false, axisX = false, axisY = false, className = "" }: Props) {
   const say = useSay();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -146,7 +146,7 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
 
   const mark: CSSProperties = { gridColumn: (cursor % size) + 1, gridRow: Math.floor(cursor / size) + 1 };
   return (
-    <div className={`board ${className}`} data-size={size} data-axis={axis || undefined}>
+    <div className={`board ${className}`} data-size={size}>
       <div
         ref={box}
         className="board-cells"
@@ -167,7 +167,8 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
           <i key={cell} style={{ background }} />
         ))}
         <b className="board-cursor" style={mark} />
-        {children}
+        {axisX ? <b className="board-axis" data-axis="x" /> : null}
+        {axisY ? <b className="board-axis" data-axis="y" /> : null}
       </div>
       <span id={id} className="unseen">
         {hint}

@@ -3,13 +3,10 @@ import { t } from "@/i18n";
 import { encodeIco } from "./ico";
 import { canvasToPng, type RenderAssets } from "./render";
 import { makeSheet, type Purpose, type Sheet } from "./sheet";
-import { FILES, buildHtmlSnippet, buildManifest, buildNextManifest, buildNextSitesSnippet, buildSitesSnippet, nextFileMap } from "./snippets";
+import { FILES, type FileGroup, buildHtmlSnippet, buildManifest, buildNextManifest, buildNextSitesSnippet, buildSitesSnippet, nextFileMap } from "./snippets";
 import { buildSvg } from "./svg";
 import { darkened, type SiteMark, type Work } from "./types";
 import { packWork } from "./work";
-
-export type FileGroup = "Browser tab" | "Phone home screen" | "Installed web app" | "Setup";
-export const fileGroups: readonly FileGroup[] = ["Browser tab", "Phone home screen", "Installed web app", "Setup"];
 
 export interface PackageFile {
   name: string;

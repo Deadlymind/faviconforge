@@ -6,7 +6,8 @@ import { t } from "@/i18n";
 import { toast, useCommands, useHistory, useIntake } from "@/kit";
 import { sendFiles, sendWork } from "@/lib/handover";
 import { useSay } from "@/lib/hooks";
-import { kindOf, loadPicture, pictureTypes } from "@/lib/icon/assets";
+import { kindOf, pictureTypes } from "@/lib/icon/assets";
+import { bringPicture } from "@/lib/icon/bring";
 import { packedHex, paint, pixelAt, unpacked, untouched } from "@/lib/icon/pixels";
 import { type Preset, withPreset } from "@/lib/icon/presets";
 import { siteName } from "@/lib/icon/snippets";
@@ -72,10 +73,8 @@ export function Home() {
       router.push("/inspector/");
       return;
     }
-    const picture = { name: file.name, blob: file };
     try {
-      await loadPicture(picture);
-      set((now) => ({ ...now, picture, touches: { ...now.touches, 16: untouched }, design: { ...now.design, source: "image" } }));
+      set(await bringPicture({ name: file.name, blob: file }));
       toast.success(t("Your picture at 16 pixels"), { description: t("Open it in the generator to change its size and background.") });
     } catch (error) {
       toast.error(t(error instanceof Error ? error.message : "The image could not be decoded. It may be damaged or in an unsupported format."));
@@ -103,7 +102,7 @@ export function Home() {
   return (
     <>
       {intake.field}
-      <Hero work={work} drawing={drawing} onType={type} onPreset={preset} onStroke={stroke} onPicture={intake.pick} onOpen={() => changed && sendWork(work)} undo={undo} canUndo={canUndo} />
+      <Hero work={work} drawing={drawing} onType={type} onPreset={preset} onStroke={stroke} onPicture={intake.pick} onOpen={() => changed && sendWork(work, "home")} undo={undo} canUndo={canUndo} changed={changed} />
       <Places drawing={drawing} name={name} />
       <Tree work={work} drawing={drawing} />
       <OldFile onPick={intake.pick} />

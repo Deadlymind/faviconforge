@@ -18,12 +18,13 @@ const places = [
 export function Places({ drawing, name }: { drawing: Drawing | null; name: string }) {
   const say = useSay();
   const dense = useDense();
-  const [tabs, setTabs] = useState(13);
+  const [tabs, setTabs] = useState(20);
   const [dark, setDark] = useState(false);
   const sheet = drawing?.sheet;
   const small = sheet ? <Drawn sheet={sheet} purpose="tab" size={dense ? 32 : 16} shown={16} className="crisp" /> : <FirstIcon size={16} />;
   return (
-    <section className="places" aria-labelledby="places-title">
+    <section aria-labelledby="places-title">
+      <div className="places">
       <div className="places-head">
         <h2 id="places-title">Twenty tabs later, only the square is left</h2>
         <div className="places-controls">
@@ -50,6 +51,7 @@ export function Places({ drawing, name }: { drawing: Drawing | null; name: strin
           label={say("Your icon in a browser tab, in the bookmarks and in a search result")}
         />
         <Phone launcher="ios" name={name} icon={sheet ? <Drawn sheet={sheet} purpose="apple" size={180} shown={60} /> : <FirstIcon size={60} tile />} label={say("Your icon on the home screen of a phone")} />
+      </div>
       </div>
       <dl className="places-list">
         {places.map(({ title, text, file }) => (

@@ -24,6 +24,8 @@ type Props = {
   onOpen: () => void;
   undo: () => void;
   canUndo: boolean;
+  /** Something is different from the first icon. */
+  changed: boolean;
 };
 
 const typedIn = ({ design }: Work): string => (design.source === "emoji" ? design.emoji : design.source === "text" ? design.text : "");
@@ -74,9 +76,9 @@ function TrueSize({ size, name, use, className = "", children }: { size: number;
     <figure className={`true-size ${className}`}>
       {children}
       <figcaption>
-        <span className="pixel" translate="no">
+        <b className="numbers" translate="no">
           {size} px
-        </span>
+        </b>
         <span>{use}</span>
         <code>{name}</code>
       </figcaption>
@@ -84,7 +86,7 @@ function TrueSize({ size, name, use, className = "", children }: { size: number;
   );
 }
 
-export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onOpen, undo, canUndo }: Props) {
+export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onOpen, undo, canUndo, changed }: Props) {
   const say = useSay();
   const dense = useDense();
   const [before, after] = say("Type {field} and look up").split("{field}");
@@ -93,11 +95,28 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
   const sharp = dense ? 2 : 1;
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <h1 id="hero-title" translate="no">
-        {before}
-        <Typed work={work} onType={onType} label={say("Letters or an emoji")} />
-        {after}
-      </h1>
+      <div className="hero-title">
+        <h1 id="hero-title" translate="no">
+          {before}
+          <Typed work={work} onType={onType} label={say("Letters or an emoji")} />
+          {after}
+        </h1>
+        <fieldset className="swatches">
+          <legend className="unseen">Colours</legend>
+          {presets.map((preset) => (
+            <button
+              key={preset.name}
+              type="button"
+              title={preset.name}
+              aria-label={preset.name}
+              aria-pressed={wears(work.design, preset)}
+              data-clear={preset.light.bgMode === "transparent" || undefined}
+              style={{ background: preset.light.bgMode === "gradient" ? `linear-gradient(${preset.light.bgColor}, ${preset.light.bgColor2})` : preset.light.bgMode === "solid" ? preset.light.bgColor : undefined, color: preset.light.textColor }}
+              onClick={() => onPreset(preset)}
+            />
+          ))}
+        </fieldset>
+      </div>
       <div className="hero-words">
         <p>That tiny square in the tab is your whole brand at 16 pixels. Paint it by hand here, and take home every icon a website needs.</p>
         <div className="hero-buttons">
@@ -114,9 +133,11 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
         <div className="squares-board">
           <Board size={16} data={sheet?.data("tab", 16) ?? null} first={firstCells} onStroke={onStroke} scrolls label="Your icon, 16 by 16 pixels" hint="Arrow keys move the cursor, the space bar flips a pixel." />
           <div className="squares-note">
-            <p>
+            <p role="status">
               {painted ? (
                 <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span>
+              ) : changed ? (
+                "The tab at the top wears it now. Click or drag to flip pixels."
               ) : (
                 "Every square is one pixel. Click or drag to flip them."
               )}
@@ -131,21 +152,6 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
           {sheet ? <Drawn sheet={sheet} purpose="app" size={512 * sharp} shown={512} /> : <FirstIcon size={512} />}
         </TrueSize>
         <div className="squares-side">
-          <fieldset className="swatches">
-            <legend className="label">Colours</legend>
-            {presets.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                title={preset.name}
-                aria-label={preset.name}
-                aria-pressed={wears(work.design, preset)}
-                data-clear={preset.light.bgMode === "transparent" || undefined}
-                style={{ background: preset.light.bgMode === "gradient" ? `linear-gradient(${preset.light.bgColor}, ${preset.light.bgColor2})` : preset.light.bgMode === "solid" ? preset.light.bgColor : undefined, color: preset.light.textColor }}
-                onClick={() => onPreset(preset)}
-              />
-            ))}
-          </fieldset>
           <TrueSize size={180} name="apple-touch-icon.png" use="iPhone home screen">
             {sheet ? <Drawn sheet={sheet} purpose="apple" size={180 * sharp} shown={180} /> : <FirstIcon size={180} tile />}
           </TrueSize>

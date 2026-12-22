@@ -1,0 +1,151 @@
+"use client";
+import { useMemo, useRef, useState } from "react";
+import { Board, type Stroke } from "@/components/board/board";
+import { firstCells } from "@/components/home/first";
+import { PixelIcon } from "@/components/site/pixel-icon";
+import { plural, t } from "@/i18n";
+import { toast, useCommands } from "@/kit";
+import type { Art } from "@/lib/art";
+import { useSay } from "@/lib/hooks";
+import { area, coloursOf, countTouched, cssColour, mirrored, packedHex, paint, pixelAt, type Touch, untouched } from "@/lib/icon/pixels";
+import { markFromPixels } from "@/lib/icon/take-over";
+import { useDesk } from "./desk-context";
+
+type Tool = "pencil" | "eraser" | "restore" | "bucket" | "dropper";
+const tools: readonly { id: Tool; title: string; does: string; keys: string }[] = [
+  { id: "pencil", title: "Pencil", does: "Click or drag to paint pixels.", keys: "p" },
+  { id: "eraser", title: "Eraser", does: "Makes pixels see-through.", keys: "e" },
+  { id: "bucket", title: "Fill", does: "Fills connected pixels of one colour.", keys: "f" },
+  { id: "dropper", title: "Pick a colour", does: "Takes the colour of a pixel, then paints with it.", keys: "i" },
+  { id: "restore", title: "Give back", does: "Gives painted pixels back to the design.", keys: "r" },
+];
+
+// The pencil is the same for both sizes, and still there after a look at another view.
+let lastTool: Tool = "pencil";
+let lastInk: number | null = null;
+
+/** The pixels of one small size, to be painted by hand. */
+export function Paint({ size }: { size: 16 | 32 }) {
+  const { work, history, drawing } = useDesk();
+  const { set, amend } = history;
+  const say = useSay();
+  const [tool, setTool] = useState<Tool>(() => lastTool);
+  const [chosen, setChosen] = useState<number | null>(() => lastInk);
+  const [mirror, setMirror] = useState({ x: false, y: false });
+  const begun = useRef(false);
+
+  const data = drawing?.sheet.data("tab", size) ?? null;
+  const touches = work.touches[size];
+  const painted = countTouched(touches);
+  const ink = chosen ?? packedHex(work.design.textColor);
+  const colours = useMemo(() => {
+    const own = [packedHex(work.design.textColor), ...(work.design.bgMode === "transparent" ? [] : [packedHex(work.design.bgColor)])];
+    return [...new Set([...own, ...(data ? coloursOf(data, 8) : []), packedHex("#ffffff"), packedHex("#1a2130")])].slice(0, 8);
+  }, [data, work.design]);
+
+  const take = (next: Tool) => {
+    lastTool = next;
+    setTool(next);
+  };
+  const dip = (colour: number) => {
+    lastInk = colour;
+    setChosen(colour);
+    if (tool !== "bucket") take("pencil");
+  };
+
+  const put = (cells: readonly number[], value: Touch) => {
+    if (paint(touches, size, cells, value) === touches) return;
+    // The whole stroke is one step for Undo.
+    const step = begun.current ? amend : set;
+    begun.current = true;
+    step((now) => ({ ...now, touches: { ...now.touches, [size]: paint(now.touches[size], size, cells, value) } }));
+  };
+  const stroke = ({ cells, start, first }: Stroke) => {
+    if (!data) return;
+    if (start) begun.current = false;
+    if (tool === "dropper") {
+      const colour = pixelAt(data, start ? first : cells[0]);
+      if (start && colour & 255) dip(colour);
+      return;
+    }
+    if (tool === "bucket") {
+      if (start) put(mirrored(area(data, size, first), size, mirror), ink);
+      return;
+    }
+    put(mirrored(cells, size, mirror), tool === "pencil" ? ink : tool === "eraser" ? 0 : null);
+  };
+
+  const clear = () => set((now) => ({ ...now, touches: { ...now.touches, [size]: untouched } }));
+  const everywhere = () => {
+    if (!drawing || !data) return;
+    const mark = markFromPixels(data, size, drawing.sheet);
+    if (!mark) {
+      toast.error(t("There is no mark in these pixels"), { description: t("Everything has the colour of the background.") });
+      return;
+    }
+    const picture = { name: `pixels-${size}.svg`, blob: new Blob([mark.svg], { type: "image/svg+xml" }) };
+    set((now) => ({ ...now, picture, design: { ...now.design, ...mark.place, source: "image", tint: false } }));
+    toast.success(t("Every size is made of these pixels now"), { action: { label: t("Undo"), onClick: history.undo } });
+  };
+
+  const group = say("Pixels");
+  useCommands([
+    ...tools.map(({ id, title, keys }) => ({ id: `tool-${id}`, title: say(title), group, keys, run: () => take(id) })),
+    { id: "mirror-x", title: say("Mirror left and right"), group, keys: "m", run: () => setMirror(({ x, y }) => ({ x: !x, y })) },
+    { id: "mirror-y", title: say("Mirror top and bottom"), group, keys: "shift+m", run: () => setMirror(({ x, y }) => ({ x, y: !y })) },
+    { id: "clear-pixels", title: say("Remove the painted pixels"), group, run: clear, when: painted > 0 },
+    { id: "pixels-everywhere", title: say("Use these pixels for every size"), group, run: everywhere, when: data !== null },
+  ]);
+
+  const active = tools.find(({ id }) => id === tool);
+  const flip = (axis: "x" | "y", title: string, icon: Art) => (
+    <button type="button" className="tool" aria-pressed={mirror[axis]} aria-label={title} title={title} onClick={() => setMirror((now) => ({ ...now, [axis]: !now[axis] }))}>
+      <PixelIcon name={icon} size={24} />
+    </button>
+  );
+  return (
+    <div className="paint" data-size={size}>
+      <div className="paint-tools" role="group" aria-label="Pixel tools">
+        {tools.map(({ id, title, keys }) => (
+          <button key={id} type="button" className="tool" aria-pressed={tool === id} aria-label={title} title={`${say(title)} (${keys.toUpperCase()})`} onClick={() => take(id)}>
+            <PixelIcon name={id} size={24} />
+          </button>
+        ))}
+        <span className="paint-gap" />
+        {flip("x", "Mirror left and right", "mirrorX")}
+        {flip("y", "Mirror top and bottom", "mirrorY")}
+      </div>
+      <div className="paint-area">
+        <Board
+          size={size}
+          data={data}
+          first={size === 16 ? firstCells : undefined}
+          onStroke={stroke}
+          label={size === 16 ? "The 16 pixel icon, magnified" : "The 32 pixel icon, magnified"}
+          hint="Arrow keys move the cursor, the space bar uses the tool. With Shift the arrow keys paint."
+          axisX={mirror.x}
+          axisY={mirror.y}
+        />
+      </div>
+      <div className="paint-inks" role="group" aria-label="Colours to paint with">
+        <label className="ink-well" title={say("Another colour")}>
+          <input type="color" value={cssColour(ink).slice(0, 7)} aria-label="Another colour" onChange={(event) => dip(packedHex(event.currentTarget.value))} />
+        </label>
+        {colours.map((colour) => (
+          <button key={colour} type="button" className="ink" style={{ background: cssColour(colour) }} aria-pressed={colour === ink} aria-label={say("Paint with {colour}", { colour: cssColour(colour) })} title={cssColour(colour)} onClick={() => dip(colour)} />
+        ))}
+      </div>
+      <div className="paint-foot">
+        <p>
+          {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : active?.does}
+        </p>
+        <button type="button" className="btn small" disabled={!painted} onClick={clear}>
+          Remove them
+        </button>
+        <button type="button" className="btn small" disabled={!data} onClick={everywhere}>
+          Use these pixels for every size
+        </button>
+      </div>
+    </div>
+  );
+}

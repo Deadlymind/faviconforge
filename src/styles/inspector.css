@@ -1,0 +1,198 @@
+/* An icon file, taken apart on the dark side of the chrome. */
+.inspector-head {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
+  align-items: end;
+  gap: 24px clamp(32px, 6vw, 110px);
+  max-width: 1500px;
+  margin-inline: auto;
+  padding: clamp(36px, 5vw, 72px) var(--side) clamp(32px, 4vw, 56px);
+}
+.inspector-head h1 {
+  font-size: clamp(52px, 8vw, 124px);
+}
+.inspector-head div {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+.inspector-head p {
+  max-width: 46ch;
+}
+.cut-open {
+  display: grid;
+  grid-template: "front about" auto "front strip" 1fr / minmax(0, auto) minmax(300px, 1fr);
+  gap: 24px clamp(32px, 5vw, 84px);
+  padding: clamp(32px, 4vw, 60px) max(var(--side), calc((100vw - 1500px) / 2 + var(--side)));
+  background: var(--deep);
+  color: var(--on-deep);
+  --focus: var(--on-deep);
+}
+.cut-front {
+  grid-area: front;
+  display: grid;
+  place-items: center;
+  width: min(100%, 496px);
+  aspect-ratio: 1;
+  padding: 24px;
+  background: repeating-conic-gradient(#2b323d 0 25%, #232933 0 50%) 0 0 / 32px 32px;
+}
+.cut-front canvas,
+.cut-front svg {
+  max-width: 100%;
+  height: auto !important;
+}
+.cut-about {
+  grid-area: about;
+  display: grid;
+  gap: 20px;
+}
+.cut-name .pixel {
+  display: block;
+  font-weight: 620;
+  font-size: clamp(34px, 4vw, 58px);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.cut-name span {
+  display: block;
+  margin-block-start: 8px;
+  color: #b9c3d1;
+}
+.cut-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.cut-open .btn {
+  border-color: #7f8ba0;
+  background: #2b323d;
+  color: var(--on-deep);
+}
+.cut-open .btn:hover:not(:disabled) {
+  background: #3a4352;
+}
+.cut-open .btn:disabled {
+  background: transparent;
+  color: #aeb8c7;
+}
+.cut-strip {
+  grid-area: strip;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  align-content: end;
+  gap: 8px;
+}
+.cut-strip button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 10px;
+  min-width: 84px;
+  padding: 12px;
+  border: 2px solid transparent;
+  background: none;
+}
+.cut-strip button:hover {
+  background: #2b323d;
+}
+.cut-strip button[aria-pressed="true"] {
+  border-color: #ff7a45;
+}
+.cut-strip b {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.findings {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
+  gap: 56px clamp(32px, 6vw, 110px);
+  max-width: 1500px;
+  margin-inline: auto;
+  padding: clamp(48px, 6vw, 88px) var(--side) clamp(64px, 8vw, 120px);
+}
+.findings section {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 24px;
+}
+.findings h2 {
+  font-size: clamp(36px, 4vw, 60px);
+}
+.needs {
+  width: 100%;
+}
+.needs li {
+  display: grid;
+  grid-template-columns: 20px 9.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 52px;
+  padding-block: 7px;
+  border-block-end: 1px solid var(--line);
+}
+.needs svg {
+  color: var(--ember-ink);
+}
+.needs [data-found] svg {
+  color: var(--good);
+}
+.needs span {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.needs-file {
+  min-height: 36px;
+  max-width: 220px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  text-align: end;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.problems {
+  display: grid;
+  gap: 18px;
+}
+.problems li {
+  gap: 14px;
+  font-size: 16px;
+}
+.problems svg {
+  color: var(--ember-ink);
+}
+.problems p {
+  color: var(--muted);
+}
+@media (max-width: 899px) {
+  .inspector-head,
+  .findings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cut-open {
+    grid-template: "about" "front" "strip" / minmax(0, 1fr);
+  }
+  .cut-front {
+    width: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .needs li {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+  }
+  .needs span {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .needs-file {
+    max-width: 40vw;
+  }
+}

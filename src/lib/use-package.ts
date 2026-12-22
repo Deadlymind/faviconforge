@@ -1,7 +1,7 @@
 "use client";
 // The finished files, built a moment after the last change. A ZIP that somebody asks for before that
 // is built on the spot: what they get is always what they see.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { save, toast } from "@/kit";
 import type { IconPackage, ZipLayout } from "./icon/package";
@@ -15,6 +15,8 @@ export type Built = {
   current: boolean;
   failed: boolean;
   busy: boolean;
+  /** The files of the work as it is now, built on the spot when they are not there yet. */
+  make: () => Promise<IconPackage>;
   download: (layout: ZipLayout) => Promise<void>;
 };
 
@@ -49,11 +51,12 @@ export function usePackage(work: Work, drawing: Drawing | null, enabled = true, 
   }, [work, drawn, enabled, wait]);
 
   const ready = built?.of === work ? built.pkg : null;
+  const make = useCallback(async () => ready ?? build(work), [ready, work]);
   const download = useCallback(
     async (layout: ZipLayout) => {
       setBusy(true);
       try {
-        const pkg = ready ?? (await build(work));
+        const pkg = await make();
         const { zipNames, zipPackage } = await import("./icon/package");
         const zip = await zipPackage(pkg, layout, work);
         save(new Blob([zip], { type: "application/zip" }), zipNames[layout]);
@@ -63,8 +66,8 @@ export function usePackage(work: Work, drawing: Drawing | null, enabled = true, 
         setBusy(false);
       }
     },
-    [ready, work],
+    [make, work],
   );
 
-  return { pkg: built?.pkg ?? null, current: ready !== null, failed: failedFor === work, busy, download };
+  return useMemo(() => ({ pkg: built?.pkg ?? null, current: ready !== null, failed: failedFor === work, busy, make, download }), [built, ready, failedFor, work, busy, make, download]);
 }
