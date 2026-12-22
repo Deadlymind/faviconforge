@@ -2,12 +2,12 @@
 import { Check, Download, FolderOpen, TriangleAlert, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { fileName, readableSize, save, toast, useCommands, useIntake } from "@/kit";
 import { sendWork, takeFiles } from "@/lib/handover";
 import { useSay } from "@/lib/hooks";
 import { glance } from "@/lib/icon/bring";
-import { bestSource, type Found, inspect, type Report } from "@/lib/icon/inspect";
+import { bestSource, type Found, front, inspect, type Report } from "@/lib/icon/inspect";
 import { canvasOf, openFiles, pixelsOf } from "@/lib/icon/open";
 import { cssColour, runsOf } from "@/lib/icon/pixels";
 import { canvasToPng, createCanvas, context, canvasImageData } from "@/lib/icon/render";
@@ -23,8 +23,6 @@ const first: Opened = (() => {
   const file = oldIcon();
   return { name: file.name, bytes: file.bytes.length, sample: true, report: inspect([file]) };
 })();
-/** What to show first: the largest picture that can be drawn. */
-const front = ({ pictures }: Report): Found | null => pictures.filter(({ broken }) => !broken).at(-1) ?? pictures[0] ?? null;
 
 /** One picture, in any size. Small ones are drawn as shapes, so that they are in the page from the start. */
 function Shown({ found, shown }: { found: Found; shown: number }) {
@@ -72,6 +70,7 @@ export function Inspector() {
   const { report, name, sample } = opened;
   const { pictures, needs, problems, others } = report;
   const picture = pictures.find(({ id }) => id === chosen) ?? front(report);
+  const several = pictures.some(({ file }) => file !== pictures[0].file);
 
   const open = async (files: File[]) => {
     if (!files.length) return;
@@ -191,6 +190,7 @@ export function Inspector() {
                 <b className="numbers" data-user-content="">
                   {found.kind === "svg" ? "SVG" : `${found.width} × ${found.height}`}
                 </b>
+                {several ? <small data-user-content="">{baseName(found.file)}</small> : null}
               </button>
             </li>
           ))}
@@ -199,7 +199,7 @@ export function Inspector() {
       <div className="findings">
         <section aria-labelledby="needs-title">
           <h2 id="needs-title" translate="no">
-            {missing ? say("{missing} of {all} sizes are missing", { missing, all: needs.length }) : say("Every size is there")}
+            {missing ? plural(missing, "{count} of {all} sizes is missing", "{count} of {all} sizes are missing", { all: needs.length }) : say("Every size is there")}
           </h2>
           <ul className="needs">
             {needs.map(({ id, title, where, found }) => (

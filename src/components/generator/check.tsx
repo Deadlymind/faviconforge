@@ -53,9 +53,9 @@ export function Check() {
         <Strip theme="light" sheet={sheet} name={name} />
         <Strip theme="dark" sheet={night ?? sheet} name={name} />
       </div>
-      <h2 id="check-title" role="status">
+      <h2 id="check-title">
         <Sign size={26} strokeWidth={2} aria-hidden="true" />
-        <span>{found.readable ? (design.small.enabled ? "The simplified icon reads well at 16 px" : "Reads well at 16 px") : "Hard to read at 16 px"}</span>
+        <span role="status">{found.readable ? (design.small.enabled ? "The simplified icon reads well at 16 px" : "Reads well at 16 px") : "Hard to read at 16 px"}</span>
       </h2>
       {found.width ? (
         <dl className="facts numbers">

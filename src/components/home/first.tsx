@@ -54,4 +54,4 @@ export const firstFiles: readonly { name: string; purpose: string; picture: bool
 ];
 
 /** What the 16 px check says about the first icon. */
-export const firstCheck: Crispness = { issues: [], readable: true, suggested: [], width: 8, height: 11, ink: 62, soft: 9, contrast: 3.8 };
+export const firstCheck: Crispness = { issues: [], readable: true, suggested: [], width: 8, height: 11, ink: 62, soft: 13, contrast: 3.9 };

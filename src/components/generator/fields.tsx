@@ -100,7 +100,7 @@ export function ColourField({ label, value, onChange }: { label: string; value: 
           type="text"
           className="field"
           value={typed ?? value}
-          aria-labelledby={id}
+          aria-labelledby={`${id} ${id}hex`}
           aria-invalid={typed !== null && !normalizeHex(typed)}
           maxLength={9}
           autoComplete="off"
@@ -114,6 +114,9 @@ export function ColourField({ label, value, onChange }: { label: string; value: 
           }}
           onBlur={() => setTyped(null)}
         />
+        <span id={`${id}hex`} className="unseen">
+          Hex value
+        </span>
       </div>
     </div>
   );

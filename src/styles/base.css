@@ -112,6 +112,9 @@ fieldset {
   padding: 0;
   border: 0;
 }
+legend.label {
+  margin-block-end: 8px;
+}
 legend {
   padding: 0;
 }

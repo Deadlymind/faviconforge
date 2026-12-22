@@ -10,6 +10,15 @@ export type View = "16" | "32" | "large" | "browser" | "phones";
 /** What a phone shows: there is room for one part of the workspace at a time. */
 export type Pane = "paint" | "design" | "check" | "files";
 
+export type Tool = "pencil" | "eraser" | "bucket" | "dropper" | "restore";
+/** What painting is done with. It is the same for both sizes, and still there after a look at another view. */
+export interface Brush {
+  tool: Tool;
+  /** Null stands for the colour of the letters. */
+  ink: number | null;
+  mirror: { x: boolean; y: boolean };
+}
+
 export interface Desk {
   work: Work;
   history: History<Work>;
@@ -19,6 +28,8 @@ export interface Desk {
   built: Built;
   view: View;
   show: (view: View) => void;
+  brush: Brush;
+  setBrush: (next: Partial<Brush>) => void;
   /** Changes the design. Changes with the same label in quick succession are one step for Undo. */
   change: (next: Partial<IconDesign> | ((design: IconDesign) => Partial<IconDesign>), label?: string) => void;
   changeApp: (next: Partial<WebAppSettings>, label?: string) => void;

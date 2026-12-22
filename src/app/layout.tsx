@@ -22,7 +22,14 @@ export const metadata: Metadata = {
   keywords: siteConfig.keywords,
   applicationName: siteConfig.name,
   alternates: { canonical: "/" },
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  // favicon.ico was made with this app: 16, 32 and 48 px of the same drawing.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
+    ],
+    apple: "/icons/apple.png",
+  },
   openGraph: { type: "website", siteName: siteConfig.name, title, description: siteConfig.description, url: "/", images: [card] },
   twitter: { card: "summary_large_image", title, description: siteConfig.description, images: [card.url] },
   robots: { index: true, follow: true },

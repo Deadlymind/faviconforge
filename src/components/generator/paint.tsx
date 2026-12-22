@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { Board, type Stroke } from "@/components/board/board";
 import { firstCells } from "@/components/home/first";
 import { PixelIcon } from "@/components/site/pixel-icon";
@@ -9,9 +9,8 @@ import type { Art } from "@/lib/art";
 import { useSay } from "@/lib/hooks";
 import { area, coloursOf, countTouched, cssColour, mirrored, packedHex, paint, pixelAt, type Touch, untouched } from "@/lib/icon/pixels";
 import { markFromPixels } from "@/lib/icon/take-over";
-import { useDesk } from "./desk-context";
+import { type Tool, useDesk } from "./desk-context";
 
-type Tool = "pencil" | "eraser" | "restore" | "bucket" | "dropper";
 const tools: readonly { id: Tool; title: string; does: string; keys: string }[] = [
   { id: "pencil", title: "Pencil", does: "Click or drag to paint pixels.", keys: "p" },
   { id: "eraser", title: "Eraser", does: "Makes pixels see-through.", keys: "e" },
@@ -20,38 +19,27 @@ const tools: readonly { id: Tool; title: string; does: string; keys: string }[] 
   { id: "restore", title: "Restore", does: "Gives painted pixels back to the design.", keys: "r" },
 ];
 
-// The pencil is the same for both sizes, and still there after a look at another view.
-let lastTool: Tool = "pencil";
-let lastInk: number | null = null;
-
 /** The pixels of one small size, to be painted by hand. */
 export function Paint({ size }: { size: 16 | 32 }) {
-  const { work, history, drawing } = useDesk();
+  const { work, history, drawing, brush, setBrush } = useDesk();
   const { set, amend } = history;
+  const { tool, mirror } = brush;
   const say = useSay();
-  const [tool, setTool] = useState<Tool>(() => lastTool);
-  const [chosen, setChosen] = useState<number | null>(() => lastInk);
-  const [mirror, setMirror] = useState({ x: false, y: false });
   const begun = useRef(false);
 
   const data = drawing?.sheet.data("tab", size) ?? null;
   const touches = work.touches[size];
   const painted = countTouched(touches);
-  const ink = chosen ?? packedHex(work.design.textColor);
+  const ink = brush.ink ?? packedHex(work.design.textColor);
   const colours = useMemo(() => {
     const own = [packedHex(work.design.textColor), ...(work.design.bgMode === "transparent" ? [] : [packedHex(work.design.bgColor)])];
     return [...new Set([...own, ...(data ? coloursOf(data, 8) : []), packedHex("#ffffff"), packedHex("#1a2130")])].slice(0, 8);
   }, [data, work.design]);
 
-  const take = (next: Tool) => {
-    lastTool = next;
-    setTool(next);
-  };
-  const dip = (colour: number) => {
-    lastInk = colour;
-    setChosen(colour);
-    if (tool !== "bucket") take("pencil");
-  };
+  const take = (next: Tool) => setBrush({ tool: next });
+  /** A new colour is there to be painted with. */
+  const dip = (colour: number) => setBrush({ ink: colour, tool: tool === "bucket" ? "bucket" : "pencil" });
+  const flipMirror = (axis: "x" | "y") => setBrush({ mirror: { ...mirror, [axis]: !mirror[axis] } });
 
   const put = (cells: readonly number[], value: Touch) => {
     if (paint(touches, size, cells, value) === touches) return;
@@ -91,15 +79,15 @@ export function Paint({ size }: { size: 16 | 32 }) {
   const group = say("Pixels");
   useCommands([
     ...tools.map(({ id, title, keys }) => ({ id: `tool-${id}`, title: say(title), group, keys, run: () => take(id) })),
-    { id: "mirror-x", title: say("Mirror left and right"), group, keys: "m", run: () => setMirror(({ x, y }) => ({ x: !x, y })) },
-    { id: "mirror-y", title: say("Mirror top and bottom"), group, keys: "shift+m", run: () => setMirror(({ x, y }) => ({ x, y: !y })) },
+    { id: "mirror-x", title: say("Mirror left and right"), group, keys: "m", run: () => flipMirror("x") },
+    { id: "mirror-y", title: say("Mirror top and bottom"), group, keys: "shift+m", run: () => flipMirror("y") },
     { id: "clear-pixels", title: say("Remove the painted pixels"), group, run: clear, when: painted > 0 },
     { id: "pixels-everywhere", title: say("Use these pixels for every size"), group, run: everywhere, when: data !== null },
   ]);
 
   const active = tools.find(({ id }) => id === tool);
   const flip = (axis: "x" | "y", title: string, icon: Art) => (
-    <button type="button" className="tool" aria-pressed={mirror[axis]} aria-label={title} title={title} onClick={() => setMirror((now) => ({ ...now, [axis]: !now[axis] }))}>
+    <button type="button" className="tool" aria-pressed={mirror[axis]} aria-label={title} title={title} onClick={() => flipMirror(axis)}>
       <PixelIcon name={icon} size={24} />
     </button>
   );

@@ -117,7 +117,7 @@ test.describe("generator", () => {
     await open(page, "/generator/");
     const start = await boardColours(page);
     await page.getByRole("textbox", { name: "Text", exact: true }).fill("K");
-    await page.getByRole("textbox", { name: "Background colour" }).fill("#0a6c80");
+    await page.getByRole("textbox", { name: "Background colour Hex value" }).fill("#0a6c80");
     await expect.poll(async () => (await boardColours(page))[cell(8, 1)]).toBe("#0a6c80");
     await drawLine(page, 16, [1, 14], [6, 14]);
     await expect(page.getByText("6 pixels painted by you")).toBeVisible();
@@ -190,8 +190,8 @@ test.describe("generator", () => {
     await open(page, "/generator/");
     await part(page, "Dark version");
     await page.getByRole("switch", { name: "Other colours in dark themes" }).click();
-    await page.getByRole("textbox", { name: "Background colour" }).last().fill("#101820");
-    await page.getByRole("textbox", { name: "Letter colour" }).last().fill("#ffd23f");
+    await page.getByRole("textbox", { name: "Background colour Hex value" }).last().fill("#101820");
+    await page.getByRole("textbox", { name: "Letter colour Hex value" }).last().fill("#ffd23f");
     await settle(page, 400);
     await page.screenshot({ path: `${pictures}/desk-dark-version.jpg`, ...shot });
     await page.getByRole("tab", { name: "16 px" }).click();
@@ -289,7 +289,7 @@ test.describe("generator", () => {
   test("letters and colours in the address", async ({ page }) => {
     await open(page, "/generator/?text=K&bg=0a6c80&ink=ffd23f");
     await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("K");
-    await expect(page.getByRole("textbox", { name: "Letter colour" })).toHaveValue("#ffd23f");
+    await expect(page.getByRole("textbox", { name: "Letter colour Hex value" })).toHaveValue("#ffd23f");
     await expect(page).toHaveURL(/\/generator\/$/);
   });
 
@@ -333,7 +333,8 @@ test.describe("generator", () => {
 
 test.describe("inspector", () => {
   test("takes an old file apart and makes the missing sizes from it", async ({ page }) => {
-    await open(page, "/inspector/").catch(() => undefined);
+    await page.goto("/inspector/");
+    await settle(page);
     await expect(page.getByRole("heading", { name: "6 of 8 sizes are missing" })).toBeVisible();
     const [large, small] = decodeIco(oldIcon().bytes);
     await page.getByRole("button", { name: "Make the missing sizes" }).click();
@@ -377,14 +378,14 @@ test.describe("inspector", () => {
     expect(gone.length).toBeGreaterThan(1000);
     const poor = zipSync({ ...rest, "favicon.ico": whole["favicon.ico"].slice(0, 30) });
     await choose(page, pickButton, { name: "poor.zip", mimeType: "application/zip", buffer: Buffer.from(poor) });
-    await expect(page.getByRole("heading", { name: "1 of 8 sizes are missing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "1 of 8 sizes is missing" })).toBeVisible();
     await expect(page.getByText("site.webmanifest names files that are not here")).toBeVisible();
     await expect(page.getByText("Not found: icon-512.png")).toBeVisible();
 
     // Not an icon at all: what was open stays open.
     await choose(page, pickButton, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Buy milk") });
     await expect(page.getByText("There is no icon in notes.txt")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "1 of 8 sizes are missing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "1 of 8 sizes is missing" })).toBeVisible();
   });
 });
 

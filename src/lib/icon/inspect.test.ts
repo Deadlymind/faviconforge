@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encodeIco } from "./ico";
-import { bestSource, inspect, pictureKind, readManifest, readTags } from "./inspect";
+import { bestSource, front, inspect, pictureKind, readManifest, readTags } from "./inspect";
 import { oldIcon } from "./sample";
 
 const bytes = (text: string) => new Uint8Array(new TextEncoder().encode(text));
@@ -36,17 +36,30 @@ describe("looking into icon files", () => {
   it("is content with a whole set", () => {
     const report = inspect([
       { name: "favicon.ico", bytes: encodeIco([blank(16), blank(32), blank(48)]) },
-      { name: "favicon.svg", bytes: bytes('<svg viewBox="0 0 24 24"/>') },
+      { name: "favicon.svg", bytes: bytes('<svg viewBox="0 0 512 512"/>') },
       { name: "apple-touch-icon.png", bytes: png(180) },
+      { name: "icon-maskable-192.png", bytes: png(192) },
+      { name: "icon-maskable-512.png", bytes: png(512) },
       { name: "icon-192.png", bytes: png(192) },
       { name: "icon-512.png", bytes: png(512) },
-      { name: "icon-maskable-512.png", bytes: png(512) },
       { name: "site.webmanifest", bytes: bytes(JSON.stringify({ name: "x", icons: [{ src: "/icon-512.png", sizes: "512x512" }] })) },
       { name: "head.html", bytes: bytes('<link rel="icon" href="/favicon.svg?v=2"><link rel="icon" href="data:image/png;base64,AAAA">') },
     ]);
-    expect(report.needs.filter((need) => !need.found)).toEqual([]);
+    expect(report.needs.map((need) => need.found?.file)).toEqual(["favicon.ico", "favicon.ico", "favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]);
     expect(report.problems).toEqual([]);
+    expect(front(report)?.file).toBe("icon-512.png");
+  });
+
+  it("does not take one kind of icon for another", () => {
+    const report = inspect([
+      { name: "icon-maskable-512.png", bytes: png(512) },
+      { name: "icon-maskable-192.png", bytes: png(192) },
+      { name: "logo.svg", bytes: bytes('<svg viewBox="0 0 512 512"/>') },
+    ]);
+    expect(found(report)).toEqual(["svg", "maskable"]);
+    // A drawing is a better start than a picture of the same size.
     expect(bestSource(report.pictures)?.kind).toBe("svg");
+    expect(front(inspect([{ name: "icon-maskable-512.png", bytes: png(512) }]))?.width).toBe(512);
   });
 
   it("names what is wrong", () => {

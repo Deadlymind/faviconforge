@@ -17,7 +17,7 @@ import { useDrawing } from "@/lib/use-sheet";
 import { useLocale } from "@/use-locale";
 import { DeskBar } from "./bar";
 import { Check } from "./check";
-import { type Desk as DeskValue, DeskContext, type Pane, type View } from "./desk-context";
+import { type Brush, type Desk as DeskValue, DeskContext, type Pane, type View } from "./desk-context";
 import { DesignPanel } from "./design-panel";
 import { PhoneNav, Peek } from "./phone-parts";
 import { PackagePanel } from "./package-panel";
@@ -40,6 +40,8 @@ export function Desk() {
   const built = usePackage(work, drawing);
   const [view, show] = useState<View>("16");
   const [pane, setPane] = useState<Pane>("paint");
+  const [brush, dip] = useState<Brush>({ tool: "pencil", ink: null, mirror: { x: false, y: false } });
+  const setBrush = useCallback((next: Partial<Brush>) => dip((now) => ({ ...now, ...next })), []);
 
   // Pixels painted over the old mark mean nothing on another one. They are not taken away in silence.
   const lost = paintedIn(work);
@@ -143,7 +145,7 @@ export function Desk() {
     })),
   ]);
 
-  const desk = useMemo<DeskValue>(() => ({ work, history, drawing, night, built, view, show, change, changeApp, pick, takeSample, dropPicture }), [work, history, drawing, night, built, view, change, changeApp, pick, takeSample, dropPicture]);
+  const desk = useMemo<DeskValue>(() => ({ work, history, drawing, night, built, view, show, brush, setBrush, change, changeApp, pick, takeSample, dropPicture }), [work, history, drawing, night, built, view, brush, setBrush, change, changeApp, pick, takeSample, dropPicture]);
   return (
     <DeskContext value={desk}>
       <main id="main" tabIndex={-1} className="desk" data-pane={pane}>

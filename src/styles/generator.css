@@ -553,26 +553,54 @@
 
 /* Phones */
 .phones {
-  display: flex;
-  justify-content: center;
-  align-items: start;
-  gap: 24px;
+  display: grid;
+  grid-template: "ios android" minmax(280px, 1fr) "mask mask" auto / minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 24px;
   height: 100%;
-  overflow: auto;
+  overflow: hidden auto;
+}
+.phones figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
 }
 .phones .phone {
-  --tile: 48px;
-  width: 248px;
+  --tile: clamp(44px, 9cqw, 72px);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.phones .phone-screen {
+  min-height: 100%;
+}
+.phones .phone-app {
+  font-size: 13px;
 }
 .phones figcaption {
-  padding-block-start: 10px;
+  padding-block-start: 8px;
   font-weight: 600;
   text-align: center;
 }
 .phones-mask {
+  grid-area: mask;
   display: grid;
-  gap: 16px;
-  width: 200px;
+  grid-template-columns: 192px minmax(0, 1fr);
+  align-content: center;
+  gap: 14px 28px;
+  padding-block-start: 20px;
+  border-block-start: 2px solid var(--line);
+}
+.phones-mask > .mask {
+  grid-row: 1 / 3;
+}
+.phones-mask > .stack {
+  align-self: end;
+}
+.phones-mask .choices {
+  max-width: 420px;
+}
+.phones-mask .toggle {
+  max-width: 420px;
 }
 .mask {
   position: relative;
@@ -980,15 +1008,22 @@
     grid-template-rows: auto auto;
   }
   .phones {
-    flex-wrap: wrap;
+    grid-template: "ios android" auto "mask mask" auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px 12px;
     height: auto;
   }
-  .phones-mask {
-    width: min(100%, 300px);
-    justify-items: center;
+  .phones .phone {
+    --tile: clamp(32px, 9cqw, 72px);
+    padding: 6px 6px 0;
   }
-  .phones-mask > :not(.mask) {
-    width: 100%;
+  .phones .phone-screen {
+    padding: 10px 8px 18px;
+  }
+  .phones .phone-app {
+    font-size: 11px;
+  }
+  .phones .phone-apps {
+    gap: 14px 2px;
   }
   .desk .toggle .hint {
     max-width: 60ch;

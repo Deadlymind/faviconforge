@@ -186,10 +186,12 @@ export function inspect(files: readonly GivenFile[]): Report {
   // Of two that fit, the one closer to the root of the site counts: folders hold spare copies and sets for test sites.
   const depth = ({ file }: Found) => file.split("/").length;
   const good = pictures.filter((picture) => !picture.broken).sort((a, b) => depth(a) - depth(b));
-  const byName = (pattern: RegExp) => good.filter(({ file }) => pattern.test(nameOf(file)));
-  const inTab = (side: number) => good.find((picture) => square(picture, side)) ?? null;
-  const maskable = listed.find(({ icon }) => /\bmaskable\b/.test(icon.purpose));
-  const apple = byName(/apple/i).find((picture) => picture.width >= 180) ?? good.find((picture) => square(picture, 180)) ?? null;
+  // Launchers cut a maskable icon into a shape. Its wide margin makes it a poor stand-in for the plain one.
+  const purposeOf = ({ file }: Found) => listed.filter(({ icon }) => nameOf(icon.src.split(/[?#]/)[0]) === nameOf(file)).map(({ icon }) => icon.purpose).join(" ");
+  const forLaunchers = (picture: Found) => /maskable/i.test(nameOf(picture.file)) || /\bmaskable\b/.test(purposeOf(picture));
+  const plain = good.filter((picture) => picture.kind !== "svg" && (!forLaunchers(picture) || /\bany\b/.test(purposeOf(picture))));
+  const inTab = (side: number) => plain.find((picture) => square(picture, side)) ?? null;
+  const apple = plain.find((picture) => /apple/i.test(nameOf(picture.file)) && picture.width >= 180) ?? inTab(180);
   const needs: Need[] = [
     { id: "16", title: "16 px", where: "Browser tab and bookmarks", found: inTab(16) },
     { id: "32", title: "32 px", where: "Browser tab on sharp screens, taskbar", found: inTab(32) },
@@ -198,7 +200,7 @@ export function inspect(files: readonly GivenFile[]): Report {
     { id: "180", title: "180 px", where: "iPhone and iPad home screen", found: apple },
     { id: "192", title: "192 px", where: "Android home screen", found: inTab(192) },
     { id: "512", title: "512 px", where: "Install prompt and splash screen", found: inTab(512) },
-    { id: "maskable", title: "512 px, maskable", where: "Android launchers that cut icons into a shape", found: byName(/maskable/i)[0] ?? (maskable ? (byName(new RegExp(`^${nameOf(maskable.icon.src).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`))[0] ?? null) : null) },
+    { id: "maskable", title: "512 px, maskable", where: "Android launchers that cut icons into a shape", found: good.find((picture) => forLaunchers(picture) && (picture.kind === "svg" || picture.width >= 512)) ?? null },
   ];
 
   for (const picture of pictures) {
@@ -214,6 +216,12 @@ export function inspect(files: readonly GivenFile[]): Report {
   }
   return { pictures: pictures.sort((a, b) => a.width - b.width || a.file.localeCompare(b.file)), needs, problems, others };
 }
+
+/** The picture that shows the icon best at first sight: the largest one that is not made for launchers. */
+export const front = ({ pictures }: Pick<Report, "pictures">): Found | null => {
+  const good = pictures.filter(({ broken }) => !broken);
+  return good.findLast(({ file, kind }) => kind !== "svg" && !/maskable/i.test(nameOf(file))) ?? good.at(-1) ?? pictures[0] ?? null;
+};
 
 /** The picture to start from when the missing sizes are made: a vector if there is one, else the largest. */
 export const bestSource = (pictures: readonly Found[]): Found | null => pictures.filter(({ broken }) => !broken).reduce<Found | null>((best, picture) => (!best || (picture.kind === "svg" && best.kind !== "svg") || (best.kind !== "svg" && picture.width * picture.height > best.width * best.height) ? picture : best), null);

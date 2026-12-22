@@ -21,7 +21,7 @@
 }
 .cut-open {
   display: grid;
-  grid-template: "front about" auto "front strip" 1fr / minmax(0, auto) minmax(300px, 1fr);
+  grid-template: "front about" auto "front strip" 1fr / min(496px, 44%) minmax(0, 1fr);
   gap: 24px clamp(32px, 5vw, 84px);
   padding: clamp(32px, 4vw, 60px) max(var(--side), calc((100vw - 1500px) / 2 + var(--side)));
   background: var(--deep);
@@ -32,7 +32,7 @@
   grid-area: front;
   display: grid;
   place-items: center;
-  width: min(100%, 496px);
+  align-self: start;
   aspect-ratio: 1;
   padding: 24px;
   background: repeating-conic-gradient(#2b323d 0 25%, #232933 0 50%) 0 0 / 32px 32px;
@@ -82,8 +82,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  align-content: end;
+  align-content: start;
   gap: 8px;
+  margin-inline: -14px;
 }
 .cut-strip button {
   display: grid;
@@ -105,6 +106,13 @@
   font-weight: 600;
   font-size: 15px;
   line-height: 1.2;
+}
+.cut-strip small {
+  max-width: 108px;
+  color: #b9c3d1;
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 .findings {
   display: grid;

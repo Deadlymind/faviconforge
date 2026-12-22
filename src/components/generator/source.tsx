@@ -102,7 +102,7 @@ function Thumb({ blob }: { blob: Blob }) {
   return <img ref={image} alt="" width={56} height={56} />;
 }
 
-function Image() {
+function Brought() {
   const { work, drawing, pick, takeSample, dropPicture } = useDesk();
   const { picture } = work;
   const image = drawing?.assets.image ?? null;
@@ -160,7 +160,7 @@ export function Source() {
   return (
     <div className="part part-source">
       <Choices label="Source" unseen value={source} options={kinds} onChange={(value) => change({ source: value })} />
-      {source === "text" ? <Letters /> : source === "emoji" ? <Emoji /> : <Image />}
+      {source === "text" ? <Letters /> : source === "emoji" ? <Emoji /> : <Brought />}
     </div>
   );
 }
