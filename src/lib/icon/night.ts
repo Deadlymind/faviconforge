@@ -1,5 +1,5 @@
 // Colours for a dark theme, made from the ones the icon has.
-import { contrastRatio, hexToRgb, mixRgb, rgbToHex, type Rgb } from "./color";
+import { contrastRatio, hexToRgb, mixRgb, partnerOf, rgbToHex, type Rgb } from "./color";
 import { presets, wears } from "./presets";
 import type { DarkLook, IconDesign } from "./types";
 
@@ -16,7 +16,7 @@ export function nightOf(design: IconDesign): Pick<DarkLook, "bgMode" | "bgColor"
   let mark = hue;
   for (let step = 1; step <= 20 && contrastRatio(mark, bare ? [32, 33, 36] : ground) < 6; step++) mark = mixRgb(hue, white, step / 20);
   const colour = rgbToHex(ground);
-  return { bgMode: bare ? "transparent" : "solid", bgColor: colour, bgColor2: colour, textColor: rgbToHex(mark) };
+  return { bgMode: bare ? "transparent" : "solid", bgColor: colour, bgColor2: partnerOf(colour), textColor: rgbToHex(mark) };
 }
 
 /** Whether these are still the colours nobody has chosen, so that others may take their place. */

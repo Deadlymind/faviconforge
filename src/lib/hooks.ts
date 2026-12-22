@@ -33,6 +33,9 @@ function useMedia(query: string): boolean {
 /** Screens with two or more dots per pixel. Browsers show the 32 px icon in the tab there. */
 export const useDense = (): boolean => useMedia("(min-resolution: 1.5dppx)");
 
+/** Somebody works with a finger: nothing is clicked there, and no arrow keys are at hand. */
+export const useTouch = (): boolean => useMedia("(hover: none) and (pointer: coarse)");
+
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Turns true when the element comes near the window, or earlier once the page has nothing better to do. */

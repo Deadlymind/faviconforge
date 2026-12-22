@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   // favicon.ico was made with this app: 16, 32 and 48 px of the same drawing.
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.ico", sizes: "32x32" },
       { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
     ],
     apple: "/icons/apple.png",

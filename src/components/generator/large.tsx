@@ -2,7 +2,7 @@
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { FirstIcon } from "@/components/home/first";
 import { Drawn } from "@/components/places/drawn";
-import { useSay } from "@/lib/hooks";
+import { useSay, useTouch } from "@/lib/hooks";
 import type { Sheet } from "@/lib/icon/sheet";
 import { limits } from "@/lib/icon/work";
 import { useDesk } from "./desk-context";
@@ -17,6 +17,7 @@ const drawnIn = (value: number): number => (Math.abs(value) < 1.6 ? 0 : Math.rou
 export function Large() {
   const { work, history, drawing, night } = useDesk();
   const say = useSay();
+  const touch = useTouch();
   const { offsetX, offsetY, scale } = work.design;
   const [held, setHeld] = useState(false);
   const drag = useRef<{ x: number; y: number; offsetX: number; offsetY: number; moved: boolean } | null>(null);
@@ -84,7 +85,7 @@ export function Large() {
       {picture(drawing?.sheet, "light")}
       {night ? picture(night, "dark") : null}
       <div className="large-foot">
-        <p id="large-hint">Drag the mark, or move it with the arrow keys. Plus and minus change its size.</p>
+        <p id="large-hint">{touch ? "Drag the mark to move it." : "Drag the mark, or move it with the arrow keys. Plus and minus change its size."}</p>
         <button type="button" className="btn small" disabled={offsetX === 0 && offsetY === 0} title={offsetX === 0 && offsetY === 0 ? "The mark is in the middle" : undefined} onClick={() => place({ offsetX: 0, offsetY: 0 }, true)}>
           Back to the middle
         </button>

@@ -273,15 +273,18 @@ input[type="range"]::-moz-range-thumb {
 }
 .choices label {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
   display: grid;
   place-items: center;
+  min-width: 0;
   min-height: 38px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   font-weight: 600;
   font-size: 15px;
   line-height: 1.15;
   text-align: center;
+  hyphens: auto;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .choices label:hover {

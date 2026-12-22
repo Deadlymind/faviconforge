@@ -28,7 +28,7 @@ There is no server. Pictures are read, drawn and packed in the browser, and the 
 
 Next.js as a static export, React, TypeScript and plain CSS. The engine is in `src/lib/icon` and knows nothing about the page.
 
-- **`ico.ts`** reads and writes icon files byte by byte: 1 to 32 bits per pixel, masks, and PNG inside ICO, which covers files back to 1985.
+- **`ico.ts`** reads and writes icon files byte by byte: 1 to 32 bits per pixel, masks, and PNG inside ICO, so files from the days of Windows 3 open as well.
 - **`snap.ts`** lines the mark up with the grid. It draws the mark once on a finer grid and builds a table of running sums. The ink in any pixel is then four look-ups, so hundreds of positions and sizes can be compared in a few milliseconds.
 - **`svg.ts`** puts several faces of the icon into one SVG. Media queries inside the file choose between them by theme and by size, so a painted 16 px version is used there as well.
 - **`analyze.ts`** judges the finished 16 px picture, not the settings: how wide the mark is, how much of its ink lies in grey pixels, how far it stands out.

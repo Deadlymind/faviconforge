@@ -171,6 +171,16 @@
 .desk .toggle .hint {
   max-width: 34ch;
 }
+/* All of them in one row, however narrow the panel is. */
+.desk .swatches {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 40px));
+}
+.desk .swatches button {
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+}
 .two {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -894,9 +904,13 @@
     /* On a small tablet the controls stay in the middle, no wider than a hand reaches. */
     --pad: max(20px, (100vw - 620px) / 2);
   }
+  .desk:not([data-pane="paint"]) {
+    background: var(--chrome);
+  }
   .desk-bar {
     gap: 0;
     padding: 6px 8px;
+    background: var(--tab);
   }
   .desk-bar .icon-button {
     width: 44px;
@@ -1131,6 +1145,14 @@
   .stage-tabs button {
     padding-inline: 10px;
   }
+  .paint-tools {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .paint-tools .tool {
+    flex: 0 1 44px;
+    min-width: 0;
+  }
   .phone-nav nav button {
     font-size: 12px;
   }
@@ -1145,6 +1167,15 @@
 @media (max-width: 349px) {
   .paint-inks .ink:nth-child(n + 8) {
     display: none;
+  }
+  .phone-nav nav button {
+    padding-inline: 0;
+    font-size: 11px;
+  }
+  .phone-nav .download .btn.main {
+    max-width: 88px;
+    padding-inline: 6px;
+    font-size: 20px;
   }
   .desk .peek {
     gap: 12px;

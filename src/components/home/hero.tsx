@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Board, type Stroke } from "@/components/board/board";
 import { Drawn } from "@/components/places/drawn";
 import { plural } from "@/i18n";
-import { useDense, useSay } from "@/lib/hooks";
+import { useDense, useSay, useTouch } from "@/lib/hooks";
 import { readTyped } from "@/lib/icon/letters";
 import { countTouched } from "@/lib/icon/pixels";
 import { presets, wears } from "@/lib/icon/presets";
@@ -89,6 +89,7 @@ function TrueSize({ size, name, use, className = "", children }: { size: number;
 export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onOpen, undo, canUndo, changed }: Props) {
   const say = useSay();
   const dense = useDense();
+  const touch = useTouch();
   const [before, after] = say("Type {field} and look up").split("{field}");
   const painted = countTouched(work.touches[16]);
   const sheet = drawing?.sheet;
@@ -150,7 +151,9 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
               ) : painted ? (
                 <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span>
               ) : changed ? (
-                "The tab at the top wears it now. Click or drag to flip pixels."
+                touch ? "The tab at the top wears it now. Tap or drag to flip pixels." : "The tab at the top wears it now. Click or drag to flip pixels."
+              ) : touch ? (
+                "Every square is one pixel. Tap or drag to flip them."
               ) : (
                 "Every square is one pixel. Click or drag to flip them."
               )}

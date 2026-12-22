@@ -62,6 +62,10 @@ test.describe("home", () => {
     await expect(page.getByText("Three letters are the most here.")).toBeVisible();
     await drawLine(page, 16, [8, 0]);
     await expect(page.getByText("1 pixel painted by you")).toBeVisible();
+    // A letter without room changes nothing, so it takes nothing away.
+    await field.fill("Kits");
+    await expect(page.getByText("Three letters are the most here.")).toBeVisible();
+    await expect(field).toHaveValue("Kit");
     await page.reload();
     await expect(field).toHaveValue("Kit");
     await expect(page.getByText("1 pixel painted by you")).toBeVisible();
@@ -74,7 +78,12 @@ test.describe("home", () => {
 
     await page.getByRole("link", { name: "Privacy" }).first().click();
     await expect(page.getByText("The icon you made on the home page")).toBeVisible();
-    await page.getByRole("button", { name: "Delete the saved work" }).click();
+    const forget = page.getByRole("button", { name: "Delete the saved work" });
+    await forget.click();
+    await expect(page.getByText("There is no work in this browser.")).toBeVisible();
+    await undoIn(page).click();
+    await expect(page.getByText("The icon you made on the home page")).toBeVisible();
+    await forget.click();
     await expect(page.getByText("There is no work in this browser.")).toBeVisible();
     await page.getByRole("link", { name: "FaviconForge" }).first().click();
     await settle(page, 600);
@@ -190,10 +199,10 @@ test.describe("generator", () => {
     const small = await pixelsIn(page, zip["favicon-16x16.png"]);
     expect([1, 6].map((x) => hexAt(small, 16, x, 14))).toEqual(["#ffffff", "#ffffff"]);
     expect(hexAt(small, 16, 8, 1)).toBe("transparent");
-    const entries = decodeIco(zip["favicon.ico"]);
-    expect(entries.map(({ width }) => width)).toEqual([16, 32, 48]);
-    expect(Array.from(entries[0].pixels ?? [])).toEqual(small);
-    expect(hexAt(entries[1].pixels ?? [], 32, 3, 29)).toBe("#0a6c80");
+    const inIco = decodeIco(zip["favicon.ico"]);
+    expect(inIco.map(({ width }) => width)).toEqual([48, 32, 16]);
+    expect(Array.from(inIco[2].pixels ?? [])).toEqual(small);
+    expect(hexAt(inIco[1].pixels ?? [], 32, 3, 29)).toBe("#0a6c80");
     expect(["apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"].map((name) => pngSize(zip[name])[0])).toEqual([180, 192, 512, 512]);
     expect(JSON.parse(read(zip["site.webmanifest"]))).toMatchObject({ name: "Soup of the Day" });
     expect(read(zip["head.html"])).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
@@ -364,7 +373,8 @@ test.describe("generator", () => {
     await expect(page.getByText("sample-bolt.svg")).toBeVisible();
     await page.getByRole("tab", { name: "16 px" }).click();
     await drawLine(page, 16, [2, 2]);
-    await page.getByRole("button", { name: "Use these pixels for every size" }).click();
+    // A hand that clicks twice makes one step of it.
+    await page.getByRole("button", { name: "Use these pixels for every size" }).dblclick();
     await expect(page.getByText("pixels-16.svg")).toBeVisible();
     const cells = await boardColours(page);
     const zip = await filesIn(await downloadZip(page));
@@ -377,6 +387,27 @@ test.describe("generator", () => {
       return found === colour ? [] : [`${x},${y}: ${colour} is ${found}`];
     });
     expect(wrong).toEqual([]);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(page.getByText("sample-bolt.svg")).toBeVisible();
+    await expect(page.getByText("1 pixel painted by you")).toBeVisible();
+  });
+
+  test("two tabs with different work: neither is lost", async ({ page, context }) => {
+    const other = await context.newPage();
+    for (const one of [page, other]) await open(one, "/generator/");
+    // What changes in the first second after opening does not count as somebody's own work.
+    await settle(other, 1200);
+    for (const [one, letter] of [[page, "A"], [other, "B"]] as const) {
+      await one.getByRole("textbox", { name: "Text", exact: true }).fill(letter);
+      await expect(one.getByText("Kept in this browser")).toBeVisible();
+    }
+    await page.reload();
+    const field = page.getByRole("textbox", { name: "Text", exact: true });
+    await expect(field).toHaveValue("B");
+    await page.getByRole("button", { name: "Show the other one" }).click();
+    await expect(field).toHaveValue("A");
+    await page.getByRole("button", { name: "Switch back" }).click();
+    await expect(field).toHaveValue("B");
   });
 
   test("a picture from the computer: drawn, kept, refused when damaged, and gone with Undo", async ({ page }) => {
@@ -487,10 +518,10 @@ test.describe("inspector", () => {
     await expect(page.getByText("homepage-1999.png")).toBeVisible();
     const zip = await filesIn(await downloadZip(page));
     // The two old pictures are in the new file as they were, pixel for pixel.
-    const entries = decodeIco(zip["favicon.ico"]);
+    const [, new32, new16] = decodeIco(zip["favicon.ico"]);
     const seen = (pixels: ArrayLike<number> | undefined) => Array.from({ length: (pixels?.length ?? 0) / 4 }, (_, index) => (pixels?.[index * 4 + 3] ? Array.from({ length: 4 }, (_, channel) => pixels[index * 4 + channel]).join() : ""));
-    expect(seen(entries[0].pixels)).toEqual(seen(small.pixels));
-    expect(seen(entries[1].pixels)).toEqual(seen(large.pixels));
+    expect(seen(new16.pixels)).toEqual(seen(small.pixels));
+    expect(seen(new32.pixels)).toEqual(seen(large.pixels));
     expect(pngSize(zip["apple-touch-icon.png"])).toEqual([180, 180]);
   });
 
@@ -527,6 +558,15 @@ test.describe("inspector", () => {
     await expect(page.getByText("favicon.ico is damaged", { exact: true })).toBeVisible();
     await expect(page.getByText("site.webmanifest names files that are not here")).toBeVisible();
     await expect(page.getByText("Not found: icon-512.png")).toBeVisible();
+
+    // A folder full of old icons, with long names.
+    const many = Object.fromEntries(Array.from({ length: 120 }, (_, index) => [`icons/a-rather-long-name-for-an-icon-${index + 1}.ico`, encodeIco([plain(16 + (index % 3) * 16)])]));
+    await choose(page, pickButton, { name: "many.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(many)) });
+    await expect(page.locator(".cut-strip li")).toHaveCount(120);
+    expect(await overflow(page)).toEqual([]);
+    await page.screenshot({ path: `${pictures}/inspector-many.jpg`, fullPage: true, ...shot });
+    await choose(page, pickButton, { name: "poor.zip", mimeType: "application/zip", buffer: Buffer.from(poor) });
+    await expect(page.getByRole("heading", { name: "2 of 8 sizes are missing" })).toBeVisible();
 
     // Not an icon at all: what was open stays open.
     const milk = Buffer.from("Buy milk");
@@ -573,32 +613,61 @@ test("on a phone: paint, design, check, download, and the draft after a reload",
   await context.close();
 });
 
-// The order and the words of the tags decide which file a browser takes. Only it can tell.
-test("the tags lead Chrome to favicon.svg", async ({ page }) => {
+// From right to left everything changes sides but the icon. And a name can be as long as the field allows.
+test("in Arabic, with a site name of sixty letters", async ({ browser }) => {
+  const long = "Donaudampfschifffahrtsgesellschaftskapitänsmützenfabrikantin";
+  expect(long).toHaveLength(60);
+  const wide: string[] = [];
+  for (const small of [false, true]) {
+    const context = await browser.newContext({ viewport: small ? { width: 360, height: 740 } : sizes.desktop, isMobile: small, hasTouch: small });
+    const page = await context.newPage();
+    const look = async (name: string, whole = small) => {
+      await settle(page, 400);
+      for (const found of await overflow(page)) wide.push(`${small ? "phone" : "desktop"} ${name}: ${found}`);
+      await page.screenshot({ path: `${pictures}/ar-${small ? "phone-" : ""}${name}.jpg`, fullPage: whole, ...shot });
+    };
+    const go = async (route: string) => {
+      await page.goto(`${route}?lang=ar`);
+      await page.waitForFunction(() => document.documentElement.dir === "rtl");
+      await settle(page);
+    };
+    await go("/generator/");
+    await page.locator(".address input").fill(long);
+    await drawLine(page, 16, [2, 14]);
+    await expect.poll(async () => (await boardColours(page))[cell(2, 14)]).toBe("#ffffff");
+    await look("generator");
+    await page.locator("#view-browser").click();
+    await look("browser");
+    await page.locator("#view-phones").click();
+    await look("phones");
+    if (small) {
+      for (const [index, name] of ["design", "check", "files"].entries()) {
+        await page.locator(".phone-nav nav button").nth(index + 1).click();
+        await look(name);
+      }
+    }
+    const zip = await filesIn(await save(page, () => page.locator(".download .btn.main:not(.download-more):visible").click()));
+    expect(hexAt(await pixelsIn(page, zip["favicon-16x16.png"]), 16, 2, 14)).toBe("#ffffff");
+    expect(JSON.parse(read(zip["site.webmanifest"]))).toMatchObject({ name: long });
+    await go("/");
+    await look("home", true);
+    await go("/inspector/");
+    await look("inspector", true);
+    await context.close();
+  }
+  expect(wide).toEqual([]);
+});
+
+// The sizes and the order in the tags decide which file a browser takes. Only the browser can tell.
+test("Chrome asks for favicon.svg and for nothing else", async ({ page }) => {
   await open(page, "/");
   const zip = await filesIn(await downloadZip(page));
   const head = read(zip["head.html"]);
-  const lines = head.split("\n");
-  const line = (name: string) => lines.find((one) => one.includes(`/${name}"`)) ?? "";
-  const rest = lines.filter((one) => !/favicon\.(ico|svg)|favicon-\d/.test(one)).join("\n");
-  const [ico, svg, large, small] = ["favicon.ico", "favicon.svg", "favicon-32x32.png", "favicon-16x16.png"].map(line);
-  const only32 = ico.replace(/ sizes="[^"]*"/, ' sizes="32x32"');
-  const bare = ico.replace(/ sizes="[^"]*"/, "");
-  const any = svg.replace(">", ' sizes="any">');
-  const pages: Record<string, string> = {
-    now: head,
-    "ico-32": [only32, svg, large, small, rest].join("\n"),
-    "ico-bare": [bare, svg, large, small, rest].join("\n"),
-    "svg-any": [ico, any, large, small, rest].join("\n"),
-    "ico-32-svg-any": [only32, any, large, small, rest].join("\n"),
-    "svg-first": [svg, ico, large, small, rest].join("\n"),
-    "svg-last": [ico, large, small, svg, rest].join("\n"),
-    "svg-any-last": [ico, large, small, any, rest].join("\n"),
-    "no-png": [ico, svg, rest].join("\n"),
-    "no-png-ico-32": [only32, svg, rest].join("\n"),
-    "no-png-ico-32-svg-any": [only32, any, rest].join("\n"),
-    "png-48": [ico, svg, large, rest].join("\n"),
-  };
+  // Next.js writes its own tags. It measures the first picture in the ICO for them.
+  const { width } = decodeIco(zip["favicon.ico"])[0];
+  const next = (size: number) => `<link rel="icon" href="/favicon.ico" sizes="${size}x${size}" type="image/x-icon"><link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml">`;
+  const photo = head.replace(/.*favicon\.svg.*\n/, "");
+  const pages: Record<string, string> = { html: head, next: next(width), "next-16": next(16), "old-tags": head.replace('ico" sizes="32x32"', 'ico" sizes="16x16 32x32 48x48"'), photo: photo.replace('ico" sizes="32x32"', 'ico" sizes="16x16 32x32 48x48"'), "photo-32": photo };
   const asked: Record<string, string[]> = Object.fromEntries(Object.keys(pages).map((name) => [name, []]));
   const server = createServer((request, response) => {
     const [, folder, name = ""] = (request.url ?? "").split("/");
@@ -617,7 +686,9 @@ test("the tags lead Chrome to favicon.svg", async ({ page }) => {
   }
   server.close();
   note("favicon-asked.json", asked);
-  expect(Object.values(asked).flat().length).toBeGreaterThan(0);
+  expect(asked).toMatchObject({ html: ["favicon.svg"], next: ["favicon.svg"] });
+  // These tags named all three sizes. Chrome went on to the ICO, and the dark version was never seen.
+  expect(asked["old-tags"]).toEqual(["favicon.svg", "favicon.ico"]);
 });
 
 // Other languages need more room than English, and some phones are small.

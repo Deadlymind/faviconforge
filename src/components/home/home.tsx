@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Stroke } from "@/components/board/board";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
@@ -13,7 +13,7 @@ import { countTouched, packedHex, paint, pixelAt, unpacked, untouched } from "@/
 import { type Preset, withPreset } from "@/lib/icon/presets";
 import { siteName } from "@/lib/icon/snippets";
 import type { IconDesign, Work } from "@/lib/icon/types";
-import { emptyWork, readWork } from "@/lib/icon/work";
+import { changed as changedBy, emptyWork, readWork, sameMark } from "@/lib/icon/work";
 import { draftVersion, homeDraft } from "@/lib/kept";
 import { tabPicture, wear } from "@/lib/live";
 import { useDrawing } from "@/lib/use-sheet";
@@ -70,15 +70,20 @@ export function Home() {
     [],
   );
 
-  const look = useCallback((change: (design: IconDesign) => Partial<IconDesign>, label?: string) => set((now) => ({ ...now, design: { ...now.design, ...change(now.design) } }), label), [set]);
-
   // Pixels painted over the old mark mean nothing on another one. They are not taken away in silence.
   const painted = countTouched(work.touches[16]);
   const type = (typed: { emoji: string } | { text: string }) => {
-    set((now) => ({ ...now, touches: { ...now.touches, 16: untouched }, design: { ...now.design, ...("emoji" in typed ? { source: "emoji" as const, emoji: typed.emoji } : { source: "text" as const, text: typed.text }) } }), "type");
+    const mark: Partial<IconDesign> = "emoji" in typed ? { source: "emoji", emoji: typed.emoji } : { source: "text", text: typed.text };
+    // The fourth letter has no room. It changes nothing, so the painted pixels stay as well.
+    if (sameMark(work.design, { ...work.design, ...mark })) return;
+    set((now) => ({ ...now, touches: { ...now.touches, 16: untouched }, design: { ...now.design, ...mark } }), "type");
     if (painted) toast(plural(painted, "Removed {count} painted pixel", "Removed {count} painted pixels"), { description: t("They belonged to the mark that was here before."), action: { label: t("Undo"), onClick: undo } });
   };
-  const preset = (chosen: Preset) => look((design) => withPreset(design, chosen));
+  const preset = (chosen: Preset) =>
+    set((now) => {
+      const design = changedBy(now.design, withPreset(now.design, chosen));
+      return design === now.design ? now : { ...now, design };
+    });
 
   // A stroke flips its first pixel, and gives all others the same colour.
   const pen = useRef<number | null>(null);

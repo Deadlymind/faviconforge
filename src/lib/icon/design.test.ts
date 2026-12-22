@@ -1,7 +1,7 @@
 // The parts of the engine that decide without drawing: layout, colours, letters, tags and saved work.
 import { describe, expect, it } from "vitest";
 import { glance, groundFor } from "./bring";
-import { contrastRatio, hexToRgb, normalizeHex } from "./color";
+import { contrastRatio, hexToRgb, normalizeHex, partnerOf } from "./color";
 import { resolveLayout, MASKABLE_SAFE_RADIUS, variantForSize } from "./layout";
 import { graphemes, isEmoji, readTyped } from "./letters";
 import { nightOf } from "./night";
@@ -12,7 +12,7 @@ import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextManifest,
 import { asTouches, markFromPixels, workFrom } from "./take-over";
 import type { Sheet } from "./sheet";
 import { defaultDesign, defaultWebApp } from "./types";
-import { emptyWork, packWork, readAddress, readWork, sameIcon, unpackWork } from "./work";
+import { changed, emptyWork, packWork, readAddress, readWork, sameIcon, sameMark, unpackWork } from "./work";
 
 describe("layout", () => {
   it("keeps the mark of a maskable icon inside the safe zone, wherever it was moved", () => {
@@ -72,6 +72,25 @@ describe("colours", () => {
     expect(["#ABC", " e8481c ", "#12345", "red"].map(normalizeHex)).toEqual(["#aabbcc", "#e8481c", null, null]);
   });
 
+  it("knows a change from none, and another mark from another look", () => {
+    expect(changed(defaultDesign, { text: "F", dark: { ...defaultDesign.dark } })).toBe(defaultDesign);
+    expect(changed(defaultDesign, { text: "K" })).toEqual({ ...defaultDesign, text: "K" });
+    expect(sameMark(defaultDesign, { ...defaultDesign, emoji: "🦊", bgColor: "#000000", scale: 90 })).toBe(true);
+    expect(sameMark(defaultDesign, { ...defaultDesign, text: "K" })).toBe(false);
+    expect(sameMark(defaultDesign, { ...defaultDesign, source: "emoji" })).toBe(false);
+  });
+
+  it("begins with the first preset, and has a gradient ready for each of them", () => {
+    expect(withPreset(defaultDesign, presets[0])).toEqual(defaultDesign);
+    for (const { light, dark } of presets.filter(({ light: { bgMode } }) => bgMode !== "transparent")) {
+      expect(light.bgColor2).not.toBe(light.bgColor);
+      if (dark.bgMode === "solid" && light.bgMode === "solid") expect(dark.bgColor2).not.toBe(dark.bgColor);
+    }
+    // A light colour gets a darker partner, a dark one a lighter.
+    expect(contrastRatio(hexToRgb(partnerOf("#ffffff")), [0, 0, 0])).toBeLessThan(21);
+    expect(contrastRatio(hexToRgb(partnerOf("#000000")), [0, 0, 0])).toBeGreaterThan(1.5);
+  });
+
   it("makes dark colours that can be read", () => {
     for (const bgColor of ["#0b57d0", "#000000", "#ffffff", "#7a0000", "#fce803"]) {
       const night = nightOf({ ...defaultDesign, bgColor });
@@ -91,7 +110,7 @@ describe("letters", () => {
   it("reads the field on the home page", () => {
     expect(readTyped("Fox")).toEqual({ typed: { text: "Fox" }, cut: false });
     // Nothing is left out in silence.
-    expect(readTyped("Foxes")).toEqual({ typed: { text: "Fox" }, cut: true });
+    expect(readTyped("Foxy")).toEqual({ typed: { text: "Fox" }, cut: true });
     expect(readTyped("F🦊")).toEqual({ typed: { emoji: "🦊" }, cut: false });
     expect(readTyped("🦊🐙")).toEqual({ typed: { emoji: "🐙" }, cut: false });
     expect(readTyped("")).toEqual({ typed: { text: "" }, cut: false });
@@ -104,7 +123,10 @@ describe("tags and manifests", () => {
     const html = buildHtmlSnippet({ ...app, basePath: '/a"b/' }, true);
     expect(html).not.toContain('"b/fav');
     expect(html.match(/<link/g)).toHaveLength(6);
+    // Only without an SVG may the ICO say that it has the size of a tab: Chrome would take it.
+    expect(html).toContain('favicon.ico" sizes="32x32"');
     expect(buildHtmlSnippet(app, false)).not.toContain("svg");
+    expect(buildHtmlSnippet(app, false)).toContain('favicon.ico" sizes="16x16 32x32 48x48"');
   });
   it("normalises folders", () => {
     expect(["", "icons", "/icons/", "https://cdn.example/x", "./img"].map(normalizeBasePath)).toEqual(["/", "/icons/", "/icons/", "https://cdn.example/x/", "./img/"]);

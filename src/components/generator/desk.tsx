@@ -12,7 +12,8 @@ import { countTouched } from "@/lib/icon/pixels";
 import { makeSheet } from "@/lib/icon/sheet";
 import { whyNoSvg } from "@/lib/icon/svg";
 import { darkened, type IconDesign, type Picture, type Work } from "@/lib/icon/types";
-import { emptyWork } from "@/lib/icon/work";
+import { changed, emptyWork, sameMark } from "@/lib/icon/work";
+import { forgetOld } from "@/lib/kept";
 import { tabPicture, wear } from "@/lib/live";
 import { usePackage } from "@/lib/use-package";
 import { useDrawing } from "@/lib/use-sheet";
@@ -25,11 +26,8 @@ import { useFindings } from "./findings";
 import { PhoneNav, Peek } from "./phone-parts";
 import { FileChecks, PackagePanel } from "./package-panel";
 import { Stage, views } from "./stage";
-import { forgetOld, useOpening } from "./use-opening";
+import { useOpening } from "./use-opening";
 
-/** Whether both designs show the same mark. Colours, size and place do not count. */
-const sameMark = (a: IconDesign, b: IconDesign): boolean => a.source === b.source && (a.source === "emoji" ? a.emoji === b.emoji : a.source === "image" || (a.text === b.text && a.fontId === b.fontId && a.fontWeight === b.fontWeight));
-const alike = (a: object, b: object): boolean => JSON.stringify(a) === JSON.stringify(b);
 const none = emptyWork.touches;
 const paintedIn = ({ touches }: Work): number => countTouched(touches[16]) + countTouched(touches[32]);
 
@@ -54,21 +52,20 @@ export function Desk() {
   }, [lost, undo]);
   const change = useCallback<DeskValue["change"]>(
     (next, label) => {
-      const changed = (design: IconDesign): IconDesign => ({ ...design, ...(typeof next === "function" ? next(design) : next) });
+      const after = (design: IconDesign): IconDesign => changed(design, typeof next === "function" ? next(design) : next);
       set((now) => {
-        const design = changed(now.design);
-        // The choice that is made already is no step for Undo.
-        return alike(design, now.design) ? now : { ...now, design, touches: sameMark(now.design, design) ? now.touches : none };
+        const design = after(now.design);
+        return design === now.design ? now : { ...now, design, touches: sameMark(now.design, design) ? now.touches : none };
       }, label);
-      if (!sameMark(work.design, changed(work.design))) tellLost();
+      if (!sameMark(work.design, after(work.design))) tellLost();
     },
     [work.design, set, tellLost],
   );
   const changeApp = useCallback<DeskValue["changeApp"]>(
     (next, label) =>
       set((now) => {
-        const app = { ...now.app, ...next };
-        return alike(app, now.app) ? now : { ...now, app };
+        const app = changed(now.app, next);
+        return app === now.app ? now : { ...now, app };
       }, label),
     [set],
   );

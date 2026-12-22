@@ -119,6 +119,16 @@ export function readWork(value: unknown): Work {
   return !work.picture && JSON.stringify(work) === beginning ? emptyWork : work;
 }
 
+/** Whether both designs show the same mark. Colours, size and place do not count. */
+export const sameMark = (a: IconDesign, b: IconDesign): boolean =>
+  a.source === b.source && (a.source === "emoji" ? a.emoji === b.emoji : a.source === "image" || (a.text === b.text && a.fontId === b.fontId && a.fontWeight === b.fontWeight));
+
+/** The object with these changes in it. When they change nothing it is the very same one, which is no step for Undo. */
+export function changed<T extends object>(now: T, change: Partial<T>): T {
+  const next = { ...now, ...change };
+  return JSON.stringify(next) === JSON.stringify(now) ? now : next;
+}
+
 /** The same icon, whatever objects it is made of. The details of the site do not count. */
 export function sameIcon(a: Work, b: Work): boolean {
   const told = ({ design, touches, picture }: Work) => JSON.stringify([readDesign(design), touches, picture?.name, picture?.blob.size]);

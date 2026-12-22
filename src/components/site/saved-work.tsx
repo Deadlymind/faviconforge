@@ -26,9 +26,13 @@ export function SavedWork() {
 
   const clear = async () => {
     try {
-      await clearWork();
+      const restore = await clearWork();
       setKept(nothing);
-      toast.success(t("Deleted the saved work"));
+      const undo = async () => {
+        await restore();
+        setKept(await keptWork());
+      };
+      toast.success(t("Deleted the saved work"), { action: { label: t("Undo"), onClick: () => void undo() } });
     } catch {
       toast.error(t("This browser did not let the page delete it. Clear the site data in your browser settings."));
     }

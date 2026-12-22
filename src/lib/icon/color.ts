@@ -36,5 +36,11 @@ export function contrastRatio(a: Rgb, b: Rgb) {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
+/** A second colour for a gradient that starts with this one: lighter than a dark colour, darker than a light one. */
+export function partnerOf(color: string): string {
+  const rgb = hexToRgb(color);
+  return rgbToHex(mixRgb(rgb, luminance(rgb) > 0.4 ? [26, 33, 48] : [255, 255, 255], 0.3));
+}
+
 /** Black or white, whichever is easier to read on this colour. */
 export const readableOn = (color: string): string => (contrastRatio(hexToRgb(color), [0, 0, 0]) >= contrastRatio(hexToRgb(color), [255, 255, 255]) ? "#000000" : "#ffffff");

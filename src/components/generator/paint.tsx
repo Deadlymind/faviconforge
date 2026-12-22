@@ -1,12 +1,12 @@
 "use client";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Board, type Stroke } from "@/components/board/board";
 import { firstCells } from "@/components/home/first";
 import { PixelIcon } from "@/components/site/pixel-icon";
 import { plural, t } from "@/i18n";
 import { toast, useCommands } from "@/kit";
 import type { Art } from "@/lib/art";
-import { useSay } from "@/lib/hooks";
+import { useSay, useTouch } from "@/lib/hooks";
 import { area, coloursOf, countTouched, cssColour, mirrored, packedHex, paint, pixelAt, type Touch, untouched } from "@/lib/icon/pixels";
 import { markFromPixels } from "@/lib/icon/take-over";
 import { type Tool, useDesk } from "./desk-context";
@@ -25,7 +25,10 @@ export function Paint({ size }: { size: 16 | 32 }) {
   const { set, amend } = history;
   const { tool, mirror } = brush;
   const say = useSay();
+  const touch = useTouch();
   const begun = useRef(false);
+  /** The picture that was made of these pixels last. */
+  const [made, setMade] = useState("");
 
   const data = drawing?.sheet.data("tab", size) ?? null;
   const touches = work.touches[size];
@@ -71,6 +74,9 @@ export function Paint({ size }: { size: 16 | 32 }) {
       toast.error(t("There is no mark in these pixels"), { description: t("Everything has the colour of the background.") });
       return;
     }
+    // The second click of a double click, or nothing has been painted since the last one.
+    if (work.design.source === "image" && made === mark.svg) return;
+    setMade(mark.svg);
     const picture = { name: `pixels-${size}.svg`, blob: new Blob([mark.svg], { type: "image/svg+xml" }) };
     set((now) => ({ ...now, picture, design: { ...now.design, ...mark.place, source: "image", tint: false } }));
     toast.success(t("Every size is made of these pixels now"), { action: { label: t("Undo"), onClick: history.undo } });
@@ -125,7 +131,7 @@ export function Paint({ size }: { size: 16 | 32 }) {
       </div>
       <div className="paint-foot">
         <p>
-          {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : active?.does}
+          {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : tool === "pencil" && touch ? "Tap or drag to paint pixels." : active?.does}
         </p>
         {painted ? (
           <button type="button" className="btn small" onClick={clear}>

@@ -47,7 +47,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Do I really need all of those files?",
-        a: "For a simple site, favicon.ico, apple-touch-icon.png and the snippet are enough. The 192 and 512 pixel icons and the manifest matter when people add your site to an Android home screen or install it as an app. Unused files do no harm, because browsers only download the one they need.",
+        a: "For a simple site, favicon.ico, favicon.svg and apple-touch-icon.png are enough. Take the lines for the other files out of the snippet then. The 192 and 512 pixel icons and the manifest matter when people add your site to an Android home screen or install it as an app. Unused files do no harm, because browsers only download the one they need.",
       },
       {
         q: "Why does favicon.ico contain three sizes?",

@@ -2,6 +2,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Drawn } from "@/components/places/drawn";
 import { useSay } from "@/lib/hooks";
+import { partnerOf } from "@/lib/icon/color";
 import { markPaths, siteNames } from "@/lib/icon/marks";
 import { nightIsGiven, nightOf } from "@/lib/icon/night";
 import { presets, wears, withPreset } from "@/lib/icon/presets";
@@ -42,6 +43,9 @@ const markShapes: readonly { value: MarkShape; label: string }[] = [
   { value: "dot", label: "Dot" },
 ];
 
+/** Another kind of background. A gradient from one colour to the same one would look like nothing had happened. */
+const grounded = (bgMode: BackgroundMode, { bgColor, bgColor2 }: { bgColor: string; bgColor2: string }) => ({ bgMode, ...(bgMode === "gradient" && bgColor === bgColor2 ? { bgColor2: partnerOf(bgColor) } : {}) });
+
 function Colours() {
   const { work, change } = useDesk();
   const { design } = work;
@@ -64,7 +68,7 @@ function Colours() {
       </fieldset>
       {source === "image" ? <Toggle label="Paint the picture in one colour" checked={tint} onChange={(on) => change({ tint: on })} /> : null}
       {source === "text" || (source === "image" && tint) ? <ColourField label={source === "text" ? "Letter colour" : "Colour of the picture"} value={textColor} onChange={(value) => change({ textColor: value }, "text-colour")} /> : null}
-      <Choices label="Background" value={bgMode} options={grounds} onChange={(value) => change({ bgMode: value })} />
+      <Choices label="Background" value={bgMode} options={grounds} onChange={(value) => change((now) => grounded(value, now))} />
       {bgMode === "solid" ? <ColourField label="Background colour" value={bgColor} onChange={(value) => change({ bgColor: value }, "ground")} /> : null}
       {bgMode === "gradient" ? (
         <>
@@ -166,7 +170,7 @@ function Night() {
       />
       {live ? (
         <>
-          <Choices label="Background" value={dark.bgMode} options={grounds} onChange={(value) => set({ bgMode: value })} />
+          <Choices label="Background" value={dark.bgMode} options={grounds} onChange={(value) => set(grounded(value, dark))} />
           {dark.bgMode === "transparent" ? null : <ColourField label={dark.bgMode === "gradient" ? "From" : "Background colour"} value={dark.bgColor} onChange={(value) => set({ bgColor: value }, "night-ground")} />}
           {dark.bgMode === "gradient" ? <ColourField label="To" value={dark.bgColor2} onChange={(value) => set({ bgColor2: value }, "night-ground-2")} /> : null}
           {source === "image" ? <Toggle label="Paint the picture in one colour" checked={dark.tint} onChange={(on) => set({ tint: on })} /> : null}

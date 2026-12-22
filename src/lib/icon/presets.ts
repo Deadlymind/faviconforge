@@ -1,4 +1,5 @@
 // Colours that work: every pair keeps its contrast at 16 px, in light and in dark tabs.
+import { partnerOf } from "./color";
 import type { DarkLook, IconDesign } from "./types";
 
 export interface Preset {
@@ -7,14 +8,19 @@ export interface Preset {
   dark: Pick<DarkLook, "bgMode" | "bgColor" | "bgColor2" | "textColor">;
 }
 
+/** One colour each. The second one is there for whoever wants a gradient next. */
 const flat = (name: string, bgColor: string, textColor: string, darkBg: string, darkText: string): Preset => ({
   name,
-  light: { bgMode: "solid", bgColor, bgColor2: bgColor, gradientAngle: 180, textColor },
-  dark: { bgMode: "solid", bgColor: darkBg, bgColor2: darkBg, textColor: darkText },
+  light: { bgMode: "solid", bgColor, bgColor2: partnerOf(bgColor), gradientAngle: 180, textColor },
+  dark: { bgMode: "solid", bgColor: darkBg, bgColor2: partnerOf(darkBg), textColor: darkText },
 });
 
 export const presets: readonly Preset[] = [
-  flat("Ember", "#e8481c", "#ffffff", "#2b323d", "#ff7a45"),
+  {
+    name: "Ember",
+    light: { bgMode: "solid", bgColor: "#e8481c", bgColor2: "#ff9a3d", gradientAngle: 180, textColor: "#ffffff" },
+    dark: { bgMode: "solid", bgColor: "#2b323d", bgColor2: "#1d222b", textColor: "#ff7a45" },
+  },
   flat("Ink", "#1a2130", "#ffd23f", "#ffd23f", "#1a2130"),
   flat("Lagoon", "#0a6c80", "#c8fff2", "#12343c", "#5fe3cf"),
   flat("Moss", "#2c7a3a", "#f1ffd0", "#1d3a24", "#a8e06a"),

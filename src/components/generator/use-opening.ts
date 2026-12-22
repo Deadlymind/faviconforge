@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { t } from "@/i18n";
 import { type Draft, type History, toast, useDraft } from "@/kit";
 import { takeWork } from "@/lib/handover";
-import { draftName, draftVersion, oldKeys } from "@/lib/kept";
+import { draftName, draftVersion, forgetOld, oldKeys } from "@/lib/kept";
 import type { Work } from "@/lib/icon/types";
 import { emptyWork, readAddress, readWork, sameIcon } from "@/lib/icon/work";
 
@@ -20,15 +20,6 @@ function readOld(): Work | null {
     return work.design.source === "image" ? { ...work, design: { ...work.design, source: "text" } } : work;
   } catch {
     return null;
-  }
-}
-
-export function forgetOld(): void {
-  try {
-    localStorage.removeItem(oldKeys.design);
-    localStorage.removeItem(oldKeys.app);
-  } catch {
-    // Without storage there is nothing to forget.
   }
 }
 

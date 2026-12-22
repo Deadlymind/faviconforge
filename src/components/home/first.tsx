@@ -50,7 +50,7 @@ export const firstFiles: readonly { name: string; purpose: string; picture: bool
   { name: "icon-maskable-192.png", purpose: "Maskable, for adaptive launchers", picture: true, size: 1758 },
   { name: "icon-maskable-512.png", purpose: "Maskable, large", picture: true, size: 7344 },
   { name: "site.webmanifest", purpose: "Web app manifest", picture: false, size: 680 },
-  { name: "head.html", purpose: "Tags to paste into <head>", picture: false, size: 423 },
+  { name: "head.html", purpose: "Tags to paste into <head>", picture: false, size: 411 },
 ];
 
 /** What the 16 px check says about the first icon. */
