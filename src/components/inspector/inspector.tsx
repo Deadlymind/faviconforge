@@ -33,6 +33,18 @@ const first: Opened = (() => {
   return { name: file.name, bytes: file.bytes.length, sample: true, report: inspect([file]), design: null };
 })();
 
+/** A long name is cut in the middle: names in one folder often differ at their end only. */
+function ShortName({ of: name }: { of: string }) {
+  const signs = Array.from(name);
+  const cut = signs.length > 20 ? signs.length - 9 : signs.length;
+  return (
+    <small data-user-content="">
+      <span>{signs.slice(0, cut).join("")}</span>
+      {signs.slice(cut).join("")}
+    </small>
+  );
+}
+
 /** One picture, in any size. Small ones are drawn as shapes, so that they are in the page from the start. */
 function Shown({ found, shown }: { found: Found; shown: number }) {
   const { pixels, width, height, kind } = found;
@@ -229,7 +241,7 @@ export function Inspector() {
                 <b className="numbers" data-user-content="">
                   {found.kind === "svg" ? "SVG" : `${found.width} × ${found.height}`}
                 </b>
-                {several ? <small data-user-content="">{baseName(found.file)}</small> : null}
+                {several ? <ShortName of={baseName(found.file)} /> : null}
               </button>
             </li>
           ))}

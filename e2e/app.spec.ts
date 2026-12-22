@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { decodeIco, encodeIco } from "../src/lib/icon/ico";
 import { oldIcon } from "../src/lib/icon/sample";
-import { boardColours, choose, drawLine, filesIn, hexAt, note, open, pictureFile, pictures, pixelsIn, pngSize, save, stretch, svgAt } from "./app";
+import { boardColours, choose, drawLine, filesIn, hexAt, note, open, photo, pictureFile, pictures, pixelsIn, pngSize, save, stretch, svgAt } from "./app";
 import { nameOf, overflow, settle, sizes } from "./site";
 
 const shot = { type: "jpeg", quality: 82 } as const;
@@ -39,9 +39,14 @@ test.describe("home", () => {
     const far = cells.filter((colour, index) => {
       const [r, g, b, a = 255] = rgb(colour === "transparent" ? "#00000000" : colour);
       const [r2, g2, b2, a2 = 255] = rgb(delivered[index] === "transparent" ? "#00000000" : delivered[index]);
-      return Math.abs(a - a2) > 24 || (a > 40 && Math.abs(r - r2) + Math.abs(g - g2) + Math.abs(b - b2) > 30);
+      return Math.abs(a - a2) > 12 || (a > 40 && Math.abs(r - r2) + Math.abs(g - g2) + Math.abs(b - b2) > 30);
     });
     expect(far).toEqual([]);
+    // All four corners are round in the same way, also in the file.
+    const tab = await pixelsIn(page, zip["favicon-16x16.png"]);
+    const share = (x: number, y: number) => tab[cell(x, y) * 4 + 3];
+    for (const [x, y] of [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]]) expect([share(15 - x, y), share(x, 15 - y), share(15 - x, 15 - y), share(y, x)], `${x},${y}`).toEqual(Array(4).fill(share(x, y)));
+    expect([share(0, 0), share(1, 0), share(2, 0), share(3, 0)]).toEqual([0, 86, 213, 255]);
     // The sizes in the list are those of the files. Another version of the browser may pack a little differently.
     expect(promised.map(([name]) => name)).toEqual(Object.keys(zip).filter((name) => !/^(design\/|README)/.test(name)));
     for (const [name, size] of promised) {
@@ -451,6 +456,28 @@ test.describe("generator", () => {
     await expect.poll(async () => (await boardColours(page)).join()).toBe(drawn.join());
   });
 
+  test("a large photo that was stored on its side stands upright, and does not tell where it was taken", async ({ page }) => {
+    await open(page, "/generator/");
+    const upload = (name: string, mimeType: string, buffer: Buffer) => choose(page, () => more(page, "Open a picture or a ZIP"), { name, mimeType, buffer });
+    const taken = await photo(page, 6000, 3750, "Otter Street 5");
+    expect(taken.includes("Otter")).toBe(true);
+    await upload("holiday.jpg", "image/jpeg", taken);
+    await expect(page.getByText("holiday.jpg")).toBeVisible();
+    await expect.poll(async () => (await boardColours(page))[cell(0, 8)]).toBe("transparent");
+    const colours = await boardColours(page);
+    expect([colours[cell(8, 2)], colours[cell(8, 13)]]).toEqual([expect.stringMatching(/^#[c-f].[0-3].[0-3].$/), expect.stringMatching(/^#[0-3].[2-5].[c-f].$/)]);
+    const download = await downloadZip(page);
+    const zip = await filesIn(download);
+    expect(Object.keys(zip).filter((name) => name.startsWith("design/"))).toEqual(["design/faviconforge.json", "design/holiday.png"]);
+    expect(pngSize(zip["design/holiday.png"])).toEqual([640, 1024]);
+    for (const [name, bytes] of Object.entries(zip)) expect(Buffer.from(bytes).includes("Otter"), name).toBe(false);
+    // The copy is all that the design needs.
+    await more(page, "Start over");
+    await upload("favicons.zip", "application/zip", readFileSync(await download.path()));
+    await expect(page.getByText("holiday.png")).toBeVisible();
+    await expect.poll(async () => (await boardColours(page)).join()).toBe(colours.join());
+  });
+
   test("the design of the version before this one is taken over", async ({ page }) => {
     await page.goto("/privacy/");
     await page.evaluate(() => {
@@ -564,8 +591,8 @@ test.describe("inspector", () => {
     await expect(page.getByText("site.webmanifest names files that are not here")).toBeVisible();
     await expect(page.getByText("Not found: icon-512.png")).toBeVisible();
 
-    // A folder full of old icons, with long names.
-    const many = Object.fromEntries(Array.from({ length: 120 }, (_, index) => [`icons/a-rather-long-name-for-an-icon-${index + 1}.ico`, encodeIco([plain(16 + (index % 3) * 16)])]));
+    // A folder full of old icons, with long names. It is called like the one in our own ZIPs, but it is not ours.
+    const many = Object.fromEntries(Array.from({ length: 120 }, (_, index) => [`design/a-rather-long-name-for-an-icon-${index + 1}.ico`, encodeIco([plain(16 + (index % 3) * 16)])]));
     await choose(page, pickButton, { name: "many.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(many)) });
     await expect(page.locator(".cut-strip li")).toHaveCount(120);
     await expect(page.getByText(/^120 pictures, \d+ KB$/)).toBeVisible();

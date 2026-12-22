@@ -103,7 +103,7 @@ const readTouches = (value: unknown, size: number): Touches =>
 
 const readPicture = (value: unknown): Picture | null => {
   const from = record(value);
-  return from.blob instanceof Blob ? { name: words(from.name, 200, "picture"), blob: from.blob, ...(from.sample === true ? { sample: true } : {}) } : null;
+  return from.blob instanceof Blob ? { name: words(from.name, 200, "picture"), blob: from.blob } : null;
 };
 
 function checked(value: unknown): Work {
@@ -141,9 +141,9 @@ export function sameIcon(a: Work, b: Work): boolean {
 export const designFolder = "design/";
 export const designFile = `${designFolder}faviconforge.json`;
 
-/** The design as files. The picture goes beside the text, as it was, but only if the icon shows it: one that was put aside stays here. */
-export async function packWork({ design, app, picture: kept, touches }: Work): Promise<{ path: string; bytes: Uint8Array }[]> {
-  const picture = design.source === "image" ? kept : null;
+/** The design as files. The picture goes beside the text, but only if the icon shows it: one that was put aside stays here. */
+export async function packWork({ design, app, picture: kept, touches }: Work, prepare: (picture: Picture) => Promise<Picture>): Promise<{ path: string; bytes: Uint8Array }[]> {
+  const picture = design.source === "image" && kept ? await prepare(kept) : null;
   // Only the last part of the name, so that it cannot lead out of the folder.
   const name = picture ? `${designFolder}${picture.name.split(/[\\/]/).pop() || "picture"}` : null;
   const text = JSON.stringify({ madeWith: "FaviconForge", version: 1, design, app, picture: name, touches }, null, 1);

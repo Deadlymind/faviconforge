@@ -115,13 +115,18 @@
 }
 /* One line each, or the sizes would not stand on one line. The whole name is above, for the chosen one. */
 .cut-strip small {
-  max-width: 150px;
-  overflow: hidden;
+  display: flex;
+  max-width: 156px;
   color: #b9c3d1;
   font-size: 13px;
   line-height: 1.25;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  direction: ltr;
+}
+.cut-strip small span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .findings {
   display: grid;

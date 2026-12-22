@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
+import { cover } from "./corners";
 import { area, coloursOf, countTouched, cssColour, line, mirrored, overlay, packedHex, paint, pixelAt, runsOf, unpacked, untouched } from "./pixels";
 
 const blank = (size: number) => new Uint8ClampedArray(size * size * 4);
+
+describe("round corners", () => {
+  it("are the same at all four corners, and as large as the shape", () => {
+    for (const [size, radius] of [[16, 3.52], [16, 8], [32, 7.04], [48, 1]]) {
+      const shares = cover(size, radius);
+      const at = (x: number, y: number) => shares[y * size + x];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) expect([at(size - 1 - x, y), at(x, size - 1 - y), at(y, x)]).toEqual([at(x, y), at(x, y), at(x, y)]);
+      }
+      const covered = shares.reduce((sum, share) => sum + share, 0) / 255;
+      expect(Math.abs(covered - (size * size - (4 - Math.PI) * radius * radius))).toBeLessThan(0.2);
+    }
+  });
+
+  it("leave a square tile alone, and the middle of every tile", () => {
+    expect(new Set(cover(16, 0))).toEqual(new Set([255]));
+    // Worked out on paper: the arc leaves 0.337 and 0.837 of the two pixels beside the corner of a rounded icon.
+    expect(Array.from(cover(16, 3.52).slice(0, 5))).toEqual([0, 86, 213, 255, 255]);
+  });
+});
 
 describe("painted pixels", () => {
   it("paints, counts and gives back", () => {

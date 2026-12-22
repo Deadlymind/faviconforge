@@ -117,6 +117,46 @@ export const pictureFile = async (page: Page, width: number, height: number, col
   );
 
 /**
+ * A photo as a camera writes it: stored on its side, with a note where it was taken.
+ * Red on the left and blue on the right, until somebody turns it.
+ */
+export async function photo(page: Page, width: number, height: number, place: string): Promise<Buffer> {
+  const jpeg = Buffer.from(
+    await page.evaluate(
+      ([w, h]) => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("no canvas");
+        ctx.fillStyle = "#d02020";
+        ctx.fillRect(0, 0, w / 2, h);
+        ctx.fillStyle = "#2040d0";
+        ctx.fillRect(w / 2, 0, w / 2, h);
+        return canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+      },
+      [width, height] as const,
+    ),
+    "base64",
+  );
+  const words = Buffer.from(`${place}\0`, "latin1");
+  // A table with two entries: what is in the picture, and which side of it is up.
+  const table = Buffer.alloc(38);
+  table.write("MM\0*", 0, "latin1");
+  table.writeUInt32BE(8, 4);
+  table.writeUInt16BE(2, 8);
+  for (const [at, tag, type, count] of [[10, 0x010e, 2, words.length], [22, 0x0112, 3, 1]]) {
+    table.writeUInt16BE(tag, at);
+    table.writeUInt16BE(type, at + 2);
+    table.writeUInt32BE(count, at + 4);
+  }
+  table.writeUInt32BE(table.length, 18);
+  table.writeUInt16BE(6, 30);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  const body = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), table, words]);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([jpeg.subarray(0, 2), head, body, jpeg.subarray(2)]);
+}
+
+/**
  * Makes every word that would be translated 40 % longer, or puts words of another script in its place.
  * Names of files and what people typed stay.
  */

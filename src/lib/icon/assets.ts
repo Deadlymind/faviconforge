@@ -2,7 +2,7 @@ import type { Font } from "opentype.js";
 import { fontKey, heaviestWeight, loadFont, resolveWeight } from "./fonts";
 import { largestOf } from "./ico";
 import { firstGrapheme } from "./letters";
-import { buildMips, createCanvas, context, makeEmojiSprite, markFont, type RenderAssets } from "./render";
+import { buildMips, canvasToPng, createCanvas, context, makeEmojiSprite, markFont, type RenderAssets } from "./render";
 import type { IconLook, ImageAsset, Picture } from "./types";
 
 export const pictureTypes = ".svg,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.ico,image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,image/x-icon,image/vnd.microsoft.icon";
@@ -57,7 +57,7 @@ function normaliseSvg(source: string): { text: string; width: number; height: nu
     throw new Error("This SVG file could not be read. Check that it is a valid SVG.");
   }
 
-  // The picture goes into favicon.svg as it is, for everybody to read.
+  // The text of the drawing goes into favicon.svg, for everybody to read.
   const notes: Node[] = [];
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
   while (walker.nextNode()) notes.push(walker.currentNode);
@@ -164,10 +164,21 @@ export function loadPicture({ name, blob }: Picture): Promise<ImageAsset> {
   return pending;
 }
 
+/**
+ * The picture as the icons are drawn from it, for the design in the ZIP. People unpack that ZIP on
+ * their website, and the file from the camera or the drawing program can tell who made it, and where.
+ */
+export async function portable({ name, blob }: Picture): Promise<Picture> {
+  const { svgText, mips } = await loadPicture({ name, blob });
+  const stem = name.replace(/\.[a-z0-9]+$/i, "");
+  if (svgText) return { name: `${stem}.svg`, blob: new Blob([svgText], { type: "image/svg+xml" }) };
+  return { name: `${stem}.png`, blob: new Blob([new Uint8Array(await canvasToPng(mips[0]))], { type: "image/png" }) };
+}
+
 /** A small original mark used by the "Try a sample" button. */
 export function samplePicture(): Picture {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path fill="#ffffff" d="M70 6 20 70h32l-9 44 57-70H66z"/></svg>`;
-  return { name: "sample-bolt.svg", blob: new Blob([svg], { type: "image/svg+xml" }), sample: true };
+  return { name: "sample-bolt.svg", blob: new Blob([svg], { type: "image/svg+xml" }) };
 }
 
 export interface LoadedAssets extends RenderAssets {

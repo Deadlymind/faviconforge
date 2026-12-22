@@ -32,6 +32,9 @@
 :root .btn {
   min-width: min-content;
   overflow-wrap: normal;
+}
+/* Japanese and Chinese may break anywhere, so a narrow button would do the same there. */
+:root .btn:not(.main) {
   word-break: keep-all;
 }
 .btn svg {

@@ -1,6 +1,7 @@
 import type { Font } from "opentype.js";
 import { picture } from "@/kit/picture";
 import { readableOn } from "./color";
+import { cover } from "./corners";
 import { fontCovers, fontKey } from "./fonts";
 import { gradientLine, type Layout } from "./layout";
 import { letterFrom, markLetter, markPaths } from "./marks";
@@ -49,13 +50,11 @@ export function context(canvas: HTMLCanvasElement, willRead = false): CanvasRend
 
 /* ------------------------------------------------------------------ shape */
 
-function shapePath(size: number, shape: Layout["shape"], radius: number): Path2D {
+/** The radius of the corners in pixels. A circle is all corner. */
+const cornerOf = (size: number, { shape, radius }: Layout): number => (shape === "circle" ? size / 2 : shape === "rounded" ? Math.min(size / 2, Math.max(0, radius * size)) : 0);
+
+function shapePath(size: number, r: number): Path2D {
   const path = new Path2D();
-  if (shape === "circle") {
-    path.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-    return path;
-  }
-  const r = shape === "rounded" ? Math.min(size / 2, Math.max(0, radius * size)) : 0;
   if (r <= 0) {
     path.rect(0, 0, size, size);
     return path;
@@ -67,6 +66,23 @@ function shapePath(size: number, shape: Layout["shape"], radius: number): Path2D
   path.arcTo(0, 0, size, 0, r);
   path.closePath();
   return path;
+}
+
+/** Up to this size the corners are counted pixel by pixel. */
+const mostCounted = 48;
+
+/** Takes away what lies outside the round corners. */
+function cutCorners(ctx: CanvasRenderingContext2D, size: number, radius: number): void {
+  const mask = new ImageData(size, size);
+  cover(size, radius).forEach((share, at) => {
+    mask.data[at * 4 + 3] = share;
+  });
+  const beside = context(createCanvas(size));
+  beside.putImageData(mask, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(beside.canvas, 0, 0);
+  ctx.restore();
 }
 
 /* ------------------------------------------------------------------- text */
@@ -350,19 +366,22 @@ function drawIcon(
     drawContent(ctx, size, layout, design, assets);
     return;
   }
-  const path = shapePath(size, layout.shape, layout.radius);
+  const corner = cornerOf(size, layout);
+  const path = shapePath(size, corner);
+  const counted = corner > 0 && size <= mostCounted;
   ctx.save();
-  ctx.clip(path);
+  if (!counted) ctx.clip(path);
   fillBackground(ctx, size, layout);
   if (options.content) ctx.drawImage(options.content, 0, 0);
   else drawContent(ctx, size, layout, design, assets);
   if (layout.border) {
-    // Stroking at double width while clipped leaves a border entirely inside the shape.
+    // Stroking at double width leaves a border entirely inside the shape, once the outer half is cut off.
     ctx.lineWidth = layout.border.width * size * 2;
     ctx.strokeStyle = layout.border.color;
     ctx.stroke(path);
   }
   ctx.restore();
+  if (counted) cutCorners(ctx, size, corner);
 }
 
 export function renderIcon(
@@ -404,7 +423,7 @@ export function drawMark(canvas: HTMLCanvasElement, layout: Layout, shape: MarkS
   const ctx = context(canvas, true);
   ctx.save();
   // On a circle the corner would hardly show, and a dot always sticks out.
-  if (shape === "bar" || (shape === "corner" && layout.shape !== "circle")) ctx.clip(shapePath(size, layout.shape, layout.radius));
+  if (shape === "bar" || (shape === "corner" && layout.shape !== "circle")) ctx.clip(shapePath(size, cornerOf(size, layout)));
   ctx.scale(size / 16, size / 16);
   ctx.fillStyle = mark.color;
   ctx.fill(new Path2D(markPaths[shape]));

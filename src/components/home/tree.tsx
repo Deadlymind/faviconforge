@@ -23,7 +23,7 @@ export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null })
     <section ref={box} className="tree" aria-labelledby="tree-title">
       <div className="tree-words">
         <h2 id="tree-title">The whole package, and nothing you have to guess</h2>
-        <p>Every file is made for one place and drawn at its own size. The tags for your page and a manifest for phones are in there too, with a second layout for Next.js. So is your design: drop the ZIP here to go on with it.</p>
+        <p>Every file is made for one place and drawn at its own size. The tags for your page, a manifest for phones and your design are in there too: drop the ZIP here to go on with it. For Next.js there is another ZIP, laid out for its folders.</p>
         <p className="hint">One square is one kilobyte. The sizes are those of the icon above.</p>
         <div className="tree-buttons">
           <button type="button" className="btn" disabled={busy} onClick={() => void download("standard")}>

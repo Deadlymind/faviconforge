@@ -101,7 +101,6 @@ export interface IconDesign {
 export interface Picture {
   name: string;
   blob: Blob;
-  sample?: boolean;
 }
 
 /** Everything the drawing depends on. */

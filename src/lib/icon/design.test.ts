@@ -11,8 +11,11 @@ import { bestFit } from "./snap";
 import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextManifest, buildSitesSnippet, normalizeBasePath } from "./snippets";
 import { asTouches, markFromPixels, workFrom } from "./take-over";
 import type { Sheet } from "./sheet";
-import { defaultDesign, defaultWebApp } from "./types";
+import { defaultDesign, defaultWebApp, type Picture } from "./types";
 import { changed, emptyWork, packWork, readAddress, readWork, sameIcon, sameMark, unpackWork } from "./work";
+
+/** A picture as it is. In the app it is drawn once more first, which needs a browser. */
+const asIs = async (picture: Picture): Promise<Picture> => picture;
 
 describe("layout", () => {
   it("keeps the mark of a maskable icon inside the safe zone, wherever it was moved", () => {
@@ -164,7 +167,7 @@ describe("saved work", () => {
       picture: { name: "folder/../logo.svg", blob: new Blob(["<svg/>"]) },
       touches: { 16: paint(untouched, 16, [3], packedHex("#123456")), 32: untouched },
     };
-    const files = new Map((await packWork(work)).map(({ path, bytes }) => [path, new Uint8Array(bytes)]));
+    const files = new Map((await packWork(work, asIs)).map(({ path, bytes }) => [path, new Uint8Array(bytes)]));
     expect([...files.keys()]).toEqual(["design/faviconforge.json", "design/logo.svg"]);
     const back = unpackWork(files);
     expect(back?.design).toEqual(work.design);
@@ -173,7 +176,7 @@ describe("saved work", () => {
     expect(back?.picture?.name).toBe("logo.svg");
     expect(await back?.picture?.blob.text()).toBe("<svg/>");
     // Letters took its place: nobody who gets the ZIP should find the picture in it.
-    const aside = await packWork({ ...work, design: { ...work.design, source: "text" } });
+    const aside = await packWork({ ...work, design: { ...work.design, source: "text" } }, asIs);
     expect(aside.map(({ path }) => path)).toEqual(["design/faviconforge.json"]);
     expect(new TextDecoder().decode(aside[0].bytes)).not.toContain("logo");
   });

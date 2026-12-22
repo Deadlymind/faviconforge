@@ -14,7 +14,7 @@ const sections: { title: string; body: string[] }[] = [
     body: [
       "When you choose or drop an image, your browser reads it from your device with the standard File API. It is kept on this device together with your design, so that a reload loses nothing.",
       "The icons, the ZIP file, the web manifest and the HTML snippet are generated locally and saved through your browser's normal download mechanism. Your original image is never modified.",
-      "The ZIP holds your design and the picture you used, so that you can open it again. Leave its design folder out if you pass the icons on and want to keep the picture to yourself.",
+      "The ZIP holds your design and a copy of your picture, so that you can open it again. The copy is at most 1024 pixels wide, without the notes that cameras and drawing programs hide in a file, such as the place where a photo was taken. The design folder is not needed on your site.",
     ],
   },
   {

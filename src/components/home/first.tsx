@@ -3,24 +3,24 @@ import type { Crispness } from "@/lib/icon/analyze";
 // What the home page shows before its scripts are awake: the letter F, drawn by the engine once and
 // written down here. e2e/app.spec.ts compares it with what the engine draws today.
 const rows = [
-  ".ab##########bc.",
-  "d##############e",
-  "f###wwwwwwwg###f",
-  "h###wwwwwwwg###h",
-  "####wwwiiiij####",
+  ".ab##########ba.",
+  "a##############a",
+  "b###wwwwwwwc###b",
+  "####wwwwwwwc####",
+  "####wwwdddde####",
   "####www#########",
   "####www#########",
-  "####wwwwwwwk####",
-  "####wwwwwwwk####",
-  "####wwwllllm####",
+  "####wwwwwwwf####",
+  "####wwwwwwwf####",
+  "####wwwggggh####",
   "####www#########",
   "####www#########",
   "####www#########",
-  "n##############f",
-  "o##############o",
-  "pqr##########rqp",
+  "b##############b",
+  "a##############a",
+  ".ab##########ba.",
 ];
-const colours: Record<string, string> = { "#": "#e8481c", w: "#ffffff", ".": "transparent", a: "#e7471a6b", b: "#e8471cd3", c: "#e9481b67", d: "#e8481c78", e: "#e8471b70", f: "#e7481bd8", g: "#fad9cf", h: "#e7481cf8", i: "#f4a48e", j: "#f19075", k: "#ef8163", l: "#ee7655", m: "#e9562d", n: "#e7481be0", o: "#e7481c80", p: "#ea40150c", q: "#e8471a88", r: "#e8471cd4" };
+const colours: Record<string, string> = { "#": "#e8481c", w: "#ffffff", ".": "transparent", a: "#e7471b56", b: "#e8481cd5", c: "#fad9cf", d: "#f4a48e", e: "#f19075", f: "#ef8163", g: "#ee7655", h: "#e9562d" };
 export const firstCells: readonly string[] = rows.flatMap((row) => row.split("").map((sign) => colours[sign]));
 
 const outline = "M244.1 0L46.9 0L46.9-727.5L558.6-727.5L558.6-568.4L244.1-568.4L244.1-404.3L527.3-404.3L527.3-249L244.1-249";

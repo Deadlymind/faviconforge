@@ -22,21 +22,21 @@ The package has `favicon.ico` (16, 32 and 48 px), PNGs, `favicon.svg`, `apple-to
 
 ## Privacy
 
-There is no server. Pictures are read, drawn and packed in the browser, and the design is kept in the browser's own storage until you delete it on the privacy page. There is no account and no tracking.
+There is no server. Pictures are read, drawn and packed in the browser, and the design is kept in the browser's own storage until you delete it on the privacy page. The picture in the ZIP is drawn again, so it does not tell where a photo was taken. There is no account and no tracking.
 
 ## How it is built
 
 Next.js as a static export, React, TypeScript and plain CSS. The engine is in `src/lib/icon` and knows nothing about the page.
 
 - **`ico.ts`** reads and writes icon files byte by byte: 1 to 32 bits per pixel, masks, and PNG inside ICO, so files from the days of Windows 3 open as well.
-- **`snap.ts`** lines the mark up with the grid. It draws the mark once on a finer grid and builds a table of running sums. The ink in any pixel is then four look-ups, so hundreds of positions and sizes can be compared in a few milliseconds.
+- **`snap.ts`** lines the mark up with the grid. For every size it tries, it draws the mark on a finer grid and builds a table of running sums. The ink in any pixel is then four look-ups, so more than 500 places are compared in about 5 milliseconds.
 - **`svg.ts`** puts several faces of the icon into one SVG. Media queries inside the file choose between them by theme and by size, so a painted 16 px version is used there as well.
 - **`analyze.ts`** judges the finished 16 px picture, not the settings: how wide the mark is, how much of its ink lies in grey pixels, how far it stands out.
 - **`checks.ts`** opens the files that were just built and looks into them before it says that they are right.
 - **`inspect.ts`** compares any set of files with what browsers and phones ask for today.
 - The first icon on the home page is part of the delivered HTML, pixel by pixel. A browser test compares it with what the engine draws.
 
-Text is translated into 20 languages at run time. The app works offline after the first visit.
+The app speaks 20 languages, and texts change at run time. It works offline after the first visit.
 
 ## Development
 

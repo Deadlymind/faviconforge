@@ -1,5 +1,6 @@
 import { zipSync, type Zippable } from "fflate";
 import { t } from "@/i18n";
+import { portable } from "./assets";
 import { encodeIco } from "./ico";
 import { canvasToPng, type RenderAssets } from "./render";
 import { makeSheet, type Purpose, type Sheet } from "./sheet";
@@ -133,7 +134,7 @@ export async function zipPackage(pkg: IconPackage, layout: ZipLayout, work: Work
     for (const file of pkg.files) if (file.site && nextNames[file.name]) add(`public/${file.site}/${nextNames[file.name]}`, file.bytes, file.mime === "image/png");
     add("app/manifest.ts", text(buildNextManifest(work.app)));
   }
-  for (const { path, bytes } of await packWork(work)) add(path, bytes, !path.endsWith(".json") && !path.endsWith(".svg"));
+  for (const { path, bytes } of await packWork(work, portable)) add(path, bytes, !path.endsWith(".json") && !path.endsWith(".svg"));
   add("README.txt", text(readme(layout, pkg, work.app.themeColor)));
   return zipSync(entries);
 }

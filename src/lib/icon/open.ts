@@ -28,10 +28,16 @@ export async function openFiles(files: readonly File[]): Promise<GivenFile[]> {
     const { unzipSync } = await import("fflate");
     let unpacked = 0;
     try {
+      // Our own ZIPs carry the design in a folder: its picture is not an icon of the site.
+      const ours: string[] = [];
+      const note = (name: string) => {
+        if (`/${name}`.endsWith(`/${designFile}`)) ours.push(name.slice(0, designFolder.length - designFile.length));
+        return false;
+      };
+      unzipSync(bytes, { filter: ({ name }) => note(name) });
       const inside = unzipSync(bytes, {
         filter: ({ name, originalSize }) => {
-          // Our own ZIPs carry the design in a folder: its picture is not an icon of the site.
-          if (!(isPicture.test(name) || isText.test(name)) || /(^|\/)(__MACOSX|design)\/|(^|\/)\./.test(name)) return false;
+          if (!(isPicture.test(name) || isText.test(name)) || /(^|\/)(__MACOSX\/|\.)/.test(name) || ours.some((folder) => name.startsWith(folder))) return false;
           unpacked += originalSize;
           return unpacked < mostBytes;
         },
