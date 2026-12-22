@@ -141,8 +141,9 @@ export function sameIcon(a: Work, b: Work): boolean {
 export const designFolder = "design/";
 export const designFile = `${designFolder}faviconforge.json`;
 
-/** The design as files. The picture goes beside the text, as it was. */
-export async function packWork({ design, app, picture, touches }: Work): Promise<{ path: string; bytes: Uint8Array }[]> {
+/** The design as files. The picture goes beside the text, as it was, but only if the icon shows it: one that was put aside stays here. */
+export async function packWork({ design, app, picture: kept, touches }: Work): Promise<{ path: string; bytes: Uint8Array }[]> {
+  const picture = design.source === "image" ? kept : null;
   // Only the last part of the name, so that it cannot lead out of the folder.
   const name = picture ? `${designFolder}${picture.name.split(/[\\/]/).pop() || "picture"}` : null;
   const text = JSON.stringify({ madeWith: "FaviconForge", version: 1, design, app, picture: name, touches }, null, 1);

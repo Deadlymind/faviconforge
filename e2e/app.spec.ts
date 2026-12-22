@@ -274,7 +274,9 @@ test.describe("generator", () => {
   test("a drawing with rules of its own recolours nothing but itself", async ({ page, browser }) => {
     await open(page, "/generator/");
     const green = "#00a040";
-    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>path,rect,circle{fill:${green}}</style><path d="M25 25h50v50H25z"/></svg>`;
+    // Drawing programs write down who drew it, and where.
+    const program = "http://www.inkscape.org/namespaces/inkscape";
+    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="${program}" viewBox="0 0 100 100" inkscape:export-filename="C:/Users/otter/secret.png"><!-- by Otter --><metadata>Otter</metadata><inkscape:page title="otter"/><style>path,rect,circle{fill:${green}}</style><path inkscape:label="otter" d="M25 25h50v50H25z"/></svg>`;
     await choose(page, () => more(page, "Open a picture or a ZIP"), { name: "rules.svg", mimeType: "image/svg+xml", buffer: Buffer.from(drawing) });
     await expect(page.getByText("rules.svg")).toBeVisible();
     await page.getByRole("button", { name: "Ink" }).click();
@@ -287,6 +289,7 @@ test.describe("generator", () => {
     const stage = await context.newPage();
     const plain = await svgAt(stage, read(zip["favicon.svg"]), "light", 512);
     expect([hexAt(plain, 512, 256, 256), hexAt(plain, 512, 256, 40)]).toEqual([green, "#1a2130"]);
+    expect(read(zip["favicon.svg"])).not.toMatch(/otter|inkscape/i);
     const small = await svgAt(stage, read(zip["favicon.svg"]), "light", 16);
     const png = await pixelsIn(page, zip["favicon-16x16.png"]);
     expect([3, 8].map((at) => hexAt(small, 16, at, at === 3 ? 2 : 8))).toEqual([hexAt(png, 16, 3, 2), green]);
@@ -394,20 +397,22 @@ test.describe("generator", () => {
 
   test("two tabs with different work: neither is lost", async ({ page, context }) => {
     const other = await context.newPage();
-    for (const one of [page, other]) await open(one, "/generator/");
-    // What changes in the first second after opening does not count as somebody's own work.
-    await settle(other, 1200);
-    for (const [one, letter] of [[page, "A"], [other, "B"]] as const) {
-      await one.getByRole("textbox", { name: "Text", exact: true }).fill(letter);
-      await expect(one.getByText("Kept in this browser")).toBeVisible();
+    for (const [address, name] of [["/generator/", "Text"], ["/", "Letters or an emoji"]] as const) {
+      const field = (one: Page) => one.getByRole("textbox", { name, exact: true });
+      for (const one of [page, other]) await open(one, address);
+      // What changes in the first second after opening does not count as somebody's own work.
+      await settle(other, 1200);
+      for (const [one, letter] of [[page, "A"], [other, "B"]] as const) {
+        await field(one).fill(letter);
+        await settle(one, 1000);
+      }
+      await page.reload();
+      await expect(field(page)).toHaveValue("B");
+      await page.getByRole("button", { name: "Show the other one" }).click();
+      await expect(field(page)).toHaveValue("A");
+      await page.getByRole("button", { name: "Switch back" }).click();
+      await expect(field(page)).toHaveValue("B");
     }
-    await page.reload();
-    const field = page.getByRole("textbox", { name: "Text", exact: true });
-    await expect(field).toHaveValue("B");
-    await page.getByRole("button", { name: "Show the other one" }).click();
-    await expect(field).toHaveValue("A");
-    await page.getByRole("button", { name: "Switch back" }).click();
-    await expect(field).toHaveValue("B");
   });
 
   test("a picture from the computer: drawn, kept, refused when damaged, and gone with Undo", async ({ page }) => {
@@ -564,9 +569,13 @@ test.describe("inspector", () => {
     await choose(page, pickButton, { name: "many.zip", mimeType: "application/zip", buffer: Buffer.from(zipSync(many)) });
     await expect(page.locator(".cut-strip li")).toHaveCount(120);
     await expect(page.getByText(/^120 pictures, \d+ KB$/)).toBeVisible();
-    // The largest one is chosen. It is the last, and in sight all the same. What is missing is not far below.
+    // The page has moved to the answer. The largest picture is chosen. It is the last, and in sight all the same.
     await expect(page.locator(".cut-strip [aria-pressed=true]")).toBeInViewport();
-    expect((await page.getByRole("heading", { name: "5 of 8 sizes are missing" }).boundingBox())?.y).toBeLessThan(1100);
+    await expect(page.locator(".cut-front")).toBeInViewport({ ratio: 0.99 });
+    await settle(page, 700);
+    await page.screenshot({ path: `${pictures}/inspector-opened.jpg`, ...shot });
+    // What is missing is not far below.
+    expect((await page.getByRole("heading", { name: "5 of 8 sizes are missing" }).boundingBox())?.y).toBeLessThan(960);
     expect(await overflow(page)).toEqual([]);
     // A file name in the list of the needs leads back up to its picture.
     await page.getByRole("button", { name: "a-rather-long-name-for-an-icon-2.ico" }).last().click();
@@ -702,7 +711,7 @@ test("Chrome asks for favicon.svg and for nothing else", async ({ page }) => {
   server.close();
   note("favicon-asked.json", asked);
   expect(asked).toMatchObject({ html: ["favicon.svg"], next: ["favicon.svg"] });
-  // These tags named all three sizes. Chrome went on to the ICO, and the dark version was never seen.
+  // Tags that name all three sizes send Chrome on to the ICO, which has no dark version.
   expect(asked["old-tags"]).toEqual(["favicon.svg", "favicon.ico"]);
 });
 
@@ -753,39 +762,46 @@ test("every script fits, and headings are made of pixels where the font has the 
   expect(wide).toEqual([]);
 });
 
-// An experiment: how often does a reload lose what was typed just before?
-test("measures what a reload loses", async ({ browser }) => {
-  test.setTimeout(240_000);
-  const lost: Record<string, string[]> = {};
-  const letters = [..."ABCDEFGHIJKL"];
-  for (const [name, route, label, pause, again] of [
-    ["home, first visit", "/", "Letters or an emoji", 0, false],
-    ["home, first visit, 700 ms later", "/", "Letters or an emoji", 690, false],
-    ["home, same visitor", "/", "Letters or an emoji", 0, true],
-    ["generator, first visit", "/generator/", "Text", 0, false],
-  ] as const) {
-    lost[name] = [];
-    let context = await browser.newContext();
-    let page = await context.newPage();
-    await open(page, route);
-    for (const letter of letters) {
-      const field = page.getByRole("textbox", { name: label, exact: true });
-      await field.fill(letter);
-      await expect(field).toHaveValue(letter);
-      if (pause) await page.waitForTimeout(pause);
-      await page.reload();
-      await settle(page, 500);
-      const found = await field.inputValue();
-      if (found !== letter) lost[name].push(`${letter} is ${found}`);
-      if (again) continue;
-      await context.close();
-      context = await browser.newContext();
-      page = await context.newPage();
-      await open(page, route);
-    }
+// A browser that has just been opened takes its time with its store. One reload in three lost the last letter.
+test("what was typed a moment before a reload is still there, on the first visit too", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const lost: string[] = [];
+  for (const letter of "ABCDEGHI") {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await open(page, "/");
+    const field = page.getByRole("textbox", { name: "Letters or an emoji" });
+    await field.fill(letter);
+    await expect(field).toHaveValue(letter);
+    await page.reload();
+    await settle(page, 500);
+    const found = await field.inputValue();
+    if (found !== letter) lost.push(`${letter} is ${found}`);
     await context.close();
   }
-  note("lost-on-reload.json", lost);
+  expect(lost).toEqual([]);
+});
+
+test("what the store of the browser has no time for is kept beside it, and the privacy page knows", async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("No time", "AbortError");
+    };
+  });
+  await open(page, "/");
+  const field = page.getByRole("textbox", { name: "Letters or an emoji" });
+  await field.fill("K");
+  await page.goto("/privacy/");
+  await expect(page.getByText("The icon you made on the home page")).toBeVisible();
+  await page.goto("/");
+  await expect(field).toHaveValue("K");
+  await field.fill("S");
+  await page.goto("/privacy/");
+  await page.getByRole("button", { name: "Delete the saved work" }).click();
+  await expect(page.getByText("There is no work in this browser.")).toBeVisible();
+  await page.goto("/");
+  await settle(page, 600);
+  await expect(field).toHaveValue("F");
 });
 
 // Other languages need more room than English, and some phones are small.

@@ -18,6 +18,7 @@ import { useLocale } from "@/use-locale";
 
 const accept = ".ico,.cur,.png,.svg,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.zip,.webmanifest,.json,.html,.htm,image/*,application/zip";
 const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+const goTo = (part: HTMLElement | null): void => part?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
 
 type Opened = {
   name: string;
@@ -91,11 +92,14 @@ export function Inspector() {
     const { offsetTop: top, offsetHeight: height } = one;
     if (top < box.scrollTop || top + height > box.scrollTop + box.clientHeight) box.scrollTop = top - (box.clientHeight - height) / 2;
   }, [opened, shownId]);
+  // Under the heading there is only room for half of the answer.
+  useEffect(() => {
+    if (!opened.sample) goTo(cut.current);
+  }, [opened]);
   /** From the list below, which may be a long way down. */
   const look = (id: string) => {
     setChosen(id);
-    const at = cut.current;
-    if (at && at.getBoundingClientRect().top < 0) at.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
+    if ((cut.current?.getBoundingClientRect().top ?? 0) < 0) goTo(cut.current);
   };
 
   const open = async (files: File[]) => {
@@ -194,7 +198,7 @@ export function Inspector() {
       <section ref={cut} className="cut-open" aria-label="Pictures in the file">
         <div className="cut-front">{picture ? picture.broken ? <p>This picture is damaged and cannot be shown.</p> : <Shown key={picture.id} found={picture} shown={448} /> : <p>There is no picture in it.</p>}</div>
         <div className="cut-about">
-          <p className="cut-name" translate="no">
+          <p className="cut-name" role="status" translate="no">
             <strong className="pixel" data-user-content="">
               {name}
             </strong>

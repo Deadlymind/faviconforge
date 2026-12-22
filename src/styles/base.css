@@ -154,6 +154,10 @@ h3 {
 :root:is([lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"]) :is(h1, h2, h3, dt, strong, .btn.main) {
   font-size-adjust: from-font;
 }
+/* The kit sets the small headings of its windows for a wider font. Handjet would be too small to read there. */
+:root:root .k-sheet :is(h2, h3) {
+  font-size-adjust: 0.6;
+}
 /* Names of files, sizes and what somebody typed keep their own order among words that run the other way. */
 :root[dir="rtl"] :is([data-user-content], .numbers, .needs strong, .old-needs b, .stage-tabs button):not(input) {
   unicode-bidi: plaintext;

@@ -160,7 +160,7 @@ describe("saved work", () => {
     const work = {
       ...emptyWork,
       app: { ...defaultWebApp, name: "Soup" },
-      design: { ...defaultDesign, text: "S", bgColor: "#0a6c80" },
+      design: { ...defaultDesign, source: "image" as const, bgColor: "#0a6c80" },
       picture: { name: "folder/../logo.svg", blob: new Blob(["<svg/>"]) },
       touches: { 16: paint(untouched, 16, [3], packedHex("#123456")), 32: untouched },
     };
@@ -172,6 +172,10 @@ describe("saved work", () => {
     expect(back?.touches).toEqual(work.touches);
     expect(back?.picture?.name).toBe("logo.svg");
     expect(await back?.picture?.blob.text()).toBe("<svg/>");
+    // Letters took its place: nobody who gets the ZIP should find the picture in it.
+    const aside = await packWork({ ...work, design: { ...work.design, source: "text" } });
+    expect(aside.map(({ path }) => path)).toEqual(["design/faviconforge.json"]);
+    expect(new TextDecoder().decode(aside[0].bytes)).not.toContain("logo");
   });
 
   it("takes nothing on trust", () => {

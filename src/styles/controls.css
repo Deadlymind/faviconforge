@@ -32,6 +32,7 @@
 :root .btn {
   min-width: min-content;
   overflow-wrap: normal;
+  word-break: keep-all;
 }
 .btn svg {
   flex: none;
@@ -56,6 +57,9 @@
 }
 .dark .btn.main:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ember) 86%, #ffffff);
+}
+.dark .btn.main:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ember) 74%, #ffffff);
 }
 .btn.small {
   min-height: 36px;
@@ -101,6 +105,8 @@
 }
 select.field {
   padding-inline-end: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   appearance: none;
   background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--ink), var(--ink));
   background-size:

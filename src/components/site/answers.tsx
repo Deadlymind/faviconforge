@@ -51,10 +51,10 @@ export function Answers() {
         </section>
       ))}
       {count ? null : (
-        <p className="nothing">
-          Nothing in the answers matches that. Try another word, or{" "}
-          <Link href="/generator/">try it in the generator</Link>.
-        </p>
+        <div className="nothing">
+          <p>Nothing in the answers matches that. Try another word.</p>
+          <Link href="/generator/">Open the generator</Link>
+        </div>
       )}
     </>
   );

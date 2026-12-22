@@ -13,7 +13,7 @@ import { countTouched, packedHex, paint, pixelAt, unpacked, untouched } from "@/
 import { type Preset, withPreset } from "@/lib/icon/presets";
 import { siteName } from "@/lib/icon/snippets";
 import type { IconDesign, Work } from "@/lib/icon/types";
-import { changed as changedBy, emptyWork, readWork, sameMark } from "@/lib/icon/work";
+import { changed as changedBy, emptyWork, readWork, sameIcon, sameMark } from "@/lib/icon/work";
 import { draftVersion, homeDraft } from "@/lib/kept";
 import { tabPicture, wear } from "@/lib/live";
 import { useDrawing } from "@/lib/use-sheet";
@@ -48,13 +48,14 @@ export function Home() {
   const { value: work, set, amend, undo, redo, reset, canUndo, canRedo } = useHistory<Work>(iconOfVisit);
   const drawing = useDrawing(work);
   const changed = work !== emptyWork;
-  // A reload loses nothing. What somebody has typed before the draft was read, or brought back from another page, counts more.
+  // A reload loses nothing, and neither does a second tab.
   useDraft<Work>(
     homeDraft,
     changed || canUndo || canRedo ? work : null,
     (value) => {
-      if (changed || canUndo) return;
       const kept = readWork(value);
+      // Brought back from another page of this visit: it is on the screen already.
+      if (sameIcon(kept, work)) return;
       holdIcon(kept);
       reset(kept);
     },

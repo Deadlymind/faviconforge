@@ -20,7 +20,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Data we collect",
     body: [
-      "FaviconForge does not collect, store or transmit your images, your text, your site name or any personal information.",
+      "FaviconForge does not collect or transmit your images, your text, your site name or any personal information. What it remembers stays in this browser.",
       "The site is delivered as static files. Like any website, the hosting provider that serves those files may keep standard technical access logs (such as IP address, browser type and time of request) for security and reliability. These logs never contain your images or designs.",
     ],
   },

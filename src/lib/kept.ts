@@ -1,6 +1,7 @@
 "use client";
 // The work of the generator as it lies on this device: what the privacy page tells and deletes.
 import { asideOf, readKey, removeKeys, writeKeys } from "@/kit";
+import { pocket } from "@/kit/store";
 import { recall } from "./handover";
 import { countTouched } from "./icon/pixels";
 import { emptyWork, readWork } from "./icon/work";
@@ -21,8 +22,16 @@ interface KeptWork {
   name: string;
 }
 
+type Stored = { at?: number; value?: unknown };
+/** A page that is closing has no time for the store and leaves a copy beside it. The newer one counts. */
+async function stored(key: string): Promise<Stored | undefined> {
+  const copy = pocket.read(key) as Stored | null;
+  const kept = await readKey<Stored>(key);
+  return copy && (copy.at ?? 0) > (kept?.at ?? 0) ? copy : kept;
+}
+
 async function look(key: string): Promise<KeptWork | null> {
-  const kept = await readKey<{ value?: unknown }>(key);
+  const kept = await stored(key);
   if (!kept?.value) return null;
   const work = readWork(kept.value);
   if (work === emptyWork) return null;
@@ -67,7 +76,7 @@ export function forgetOld(): void {
 /** Deletes all of it. What comes back can bring it back, as long as the page is open. */
 export async function clearWork(): Promise<() => Promise<void>> {
   const keys = [draftName, homeDraft].flatMap((name) => [name, asideOf(name)]);
-  const values = await Promise.all(keys.map((key) => readKey<unknown>(key)));
+  const values = await Promise.all(keys.map(stored));
   const icon = iconOfVisit();
   const left = old();
   await Promise.all([removeKeys(keys), recall()]);

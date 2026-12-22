@@ -43,9 +43,11 @@ function parseLength(value: string | null): number | null {
 }
 
 const elsewhere = /^\s*(https?:)?\/\//i;
+/** What drawing programs leave for themselves: names of people, folders of their computers, and often most of the weight. */
+const editors = /inkscape|sodipodi|ns\.adobe\.com|bohemiancoding|figma\.com|serif\.com|corel/i;
 
 /**
- * Parse an uploaded SVG, strip anything executable, and give the root explicit
+ * Parse an uploaded SVG, strip anything executable and all notes, and give the root explicit
  * pixel dimensions so every browser can rasterise it on a canvas.
  */
 function normaliseSvg(source: string): { text: string; width: number; height: number; outside: boolean; liveText: boolean } {
@@ -55,12 +57,22 @@ function normaliseSvg(source: string): { text: string; width: number; height: nu
     throw new Error("This SVG file could not be read. Check that it is a valid SVG.");
   }
 
-  for (const node of doc.querySelectorAll("script")) node.remove();
+  // The picture goes into favicon.svg as it is, for everybody to read.
+  const notes: Node[] = [];
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  while (walker.nextNode()) notes.push(walker.currentNode);
+  for (const node of notes) node.parentNode?.removeChild(node);
+  for (const node of doc.querySelectorAll("script, metadata")) node.remove();
   let outside = false;
   for (const node of doc.querySelectorAll("*")) {
+    if (editors.test(node.namespaceURI ?? "") || editors.test(node.getAttribute("requiredExtensions") ?? "")) {
+      node.remove();
+      continue;
+    }
     for (const attr of Array.from(node.attributes)) {
       const name = attr.name.toLowerCase();
-      if (name.startsWith("on")) node.removeAttribute(attr.name);
+      if (editors.test(attr.namespaceURI ?? "") || (name.startsWith("xmlns:") && editors.test(attr.value))) node.removeAttributeNode(attr);
+      else if (name.startsWith("on")) node.removeAttribute(attr.name);
       else if (name === "href" || name === "xlink:href") {
         if (/^\s*javascript:/i.test(attr.value)) node.removeAttribute(attr.name);
         else if (elsewhere.test(attr.value) && node.localName !== "a") outside = true;

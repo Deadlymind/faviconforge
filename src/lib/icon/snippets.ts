@@ -73,8 +73,8 @@ export function buildManifest(app: WebAppSettings): string {
 /** Tags for the <head> of a plain HTML page. */
 export function buildHtmlSnippet(app: WebAppSettings, hasSvg: boolean): string {
   const base = normalizeBasePath(app.basePath);
-  // Chrome prefers a file that has exactly the size it needs to one that fits every size. Told of all three
-  // sizes in the ICO, it loads that after favicon.svg and shows it instead, without the dark colours.
+  // Only one size for the ICO when there is an SVG. Told of all three, Chrome goes on from favicon.svg and
+  // loads the ICO as well, as if that one fitted better. It has no dark colours.
   const lines = [`<link rel="icon" href="${escAttr(base)}${FILES.ico}" sizes="${hasSvg ? "32x32" : "16x16 32x32 48x48"}">`];
   if (hasSvg) lines.push(`<link rel="icon" href="${escAttr(base)}${FILES.svg}" type="image/svg+xml">`);
   lines.push(

@@ -86,7 +86,7 @@
   gap: 8px;
   position: relative;
   max-height: 460px;
-  margin: -6px -20px;
+  margin: -6px calc(-1 * min(20px, var(--side)));
   padding: 6px;
   overflow-y: auto;
   scrollbar-width: thin;

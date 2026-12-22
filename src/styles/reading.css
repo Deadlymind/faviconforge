@@ -115,6 +115,9 @@
   justify-self: start;
 }
 .nothing {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
   margin-block-start: 48px;
   font-size: 19px;
 }
