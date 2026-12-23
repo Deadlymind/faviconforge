@@ -1,10 +1,11 @@
 import { zipSync, type Zippable } from "fflate";
 import { t } from "@/i18n";
+import { siteConfig } from "@/lib/site";
 import { portable } from "./assets";
 import { encodeIco } from "./ico";
 import { canvasToPng, type RenderAssets } from "./render";
 import { makeSheet, type Purpose, type Sheet } from "./sheet";
-import { FILES, type FileGroup, buildHtmlSnippet, buildManifest, buildNextManifest, buildNextSitesSnippet, buildSitesSnippet, nextFileMap } from "./snippets";
+import { FILES, type FileGroup, buildHtmlSnippet, buildManifest, buildNextManifest, buildNextSitesSnippet, buildSitesSnippet, isAbroad, nextFileMap, normalizeBasePath, themeOf } from "./snippets";
 import { buildSvg } from "./svg";
 import { darkened, type SiteMark, type Work } from "./types";
 import { packWork } from "./work";
@@ -63,12 +64,12 @@ export async function buildPackage(work: Work, assets: RenderAssets): Promise<Ic
   const sets = await Promise.all([null, ...marks].map((mark) => iconFiles(makeSheet(work, assets, mark), night && makeSheet(night, assets, mark), app.includeSvg)));
   const hasSvg = sets[0].some(({ name }) => name === FILES.svg);
   const sites = marks.map(({ id }) => id);
-  const html = buildHtmlSnippet(app, hasSvg);
+  const html = buildHtmlSnippet(work, hasSvg);
   const setup = (name: string, purpose: string, mime: string, value: string): PackageFile => ({ name, path: name, site: null, group: "Setup", purpose, sizes: [], mime, bytes: text(value) });
   return {
     files: [
       ...sets[0],
-      setup(FILES.manifest, "Web app manifest", "application/manifest+json", buildManifest(app)),
+      setup(FILES.manifest, "Web app manifest", "application/manifest+json", buildManifest(work)),
       setup(FILES.head, "Tags to paste into <head>", "text/html", `${html}\n${sites.length ? `${buildSitesSnippet(sites)}\n` : ""}`),
       ...sets.slice(1).flat(),
     ],
@@ -81,18 +82,24 @@ export type ZipLayout = "standard" | "next";
 export const zipNames: Record<ZipLayout, string> = { standard: "favicons.zip", next: "favicons-nextjs.zip" };
 
 // Resolve copy when the ZIP is requested, not at module initialization.
-function readme(layout: ZipLayout, pkg: IconPackage, themeColor: string): string {
-  const design = t("The design folder is not needed on your site. Drop this ZIP on FaviconForge to go on with the design.");
+function readme(layout: ZipLayout, pkg: IconPackage, work: Work): string {
+  // Without the last part the address opens the classic design, which knows nothing of these ZIP files.
+  const design = t("The design folder is not needed on your site. To go on with the design, drop this ZIP on the page {address}", { address: `${siteConfig.url}/generator/?look=new` });
   if (layout === "standard") {
+    const folder = normalizeBasePath(work.app.basePath);
+    const atRoot = folder === "/";
     return [
       t("FaviconForge icon package"),
       "",
-      `1. ${t("Copy every file in this folder to the root of your site (next to index.html).")}`,
+      `1. ${atRoot ? t("Copy every file in this folder to the root of your site (next to index.html).") : t("Copy every file in this folder to this place: {folder}", { folder })}`,
       `2. ${t("Paste the contents of head.html into the <head> of your pages.")}`,
       "",
-      t("If you serve the icons from another folder, change the paths in head.html and in site.webmanifest to match."),
+      atRoot
+        ? t("If you serve the icons from another folder, change the paths in head.html and in site.webmanifest to match.")
+        : t("The paths in head.html and in site.webmanifest lead there already. Put a copy of favicon.ico in the root of your site as well: some programs look for it only there."),
+      ...(isAbroad(folder) ? [t("The file site.webmanifest belongs in the root of your own site, because browsers do not let another site say where yours starts.")] : []),
       "",
-      ...(pkg.sites.length ? [t("The folders {names} hold the same icons with a mark for test sites. The script in head.html picks them by the address of the page.", { names: pkg.sites.map((id) => `${id}/`).join(", ") }), ""] : []),
+      ...(pkg.sites.length ? [t("The folders {names} hold the same icons with a badge for test sites. The script in head.html picks them by the address of the page.", { names: pkg.sites.map((id) => `${id}/`).join(", ") }), ""] : []),
       design,
       "",
     ].join("\n");
@@ -105,9 +112,9 @@ function readme(layout: ZipLayout, pkg: IconPackage, themeColor: string): string
     "",
     t("To set the browser toolbar colour, add this to app/layout.tsx:"),
     "",
-    `  export const viewport = { themeColor: ${JSON.stringify(themeColor)} };`,
+    `  export const viewport = { themeColor: ${JSON.stringify(themeOf(work))} };`,
     "",
-    ...(pkg.sites.length ? [t("The marked icons for test sites are in public/. This switches them on:"), "", buildNextSitesSnippet(pkg.sites, pkg.hasSvg)] : []),
+    ...(pkg.sites.length ? [t("The icons with a badge for test sites are in public/. This switches them on:"), "", buildNextSitesSnippet(pkg.sites, pkg.hasSvg)] : []),
     design,
     "",
   ].join("\n");
@@ -132,9 +139,9 @@ export async function zipPackage(pkg: IconPackage, layout: ZipLayout, work: Work
       if (file) add(to, file.bytes, file.mime === "image/png");
     }
     for (const file of pkg.files) if (file.site && nextNames[file.name]) add(`public/${file.site}/${nextNames[file.name]}`, file.bytes, file.mime === "image/png");
-    add("app/manifest.ts", text(buildNextManifest(work.app)));
+    add("app/manifest.ts", text(buildNextManifest(work)));
   }
   for (const { path, bytes } of await packWork(work, portable)) add(path, bytes, !path.endsWith(".json") && !path.endsWith(".svg"));
-  add("README.txt", text(readme(layout, pkg, work.app.themeColor)));
+  add("README.txt", text(readme(layout, pkg, work)));
   return zipSync(entries);
 }

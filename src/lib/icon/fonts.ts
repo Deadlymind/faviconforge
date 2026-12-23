@@ -9,10 +9,10 @@ interface FontChoice {
 }
 
 /**
- * Fonts are bundled as WOFF files in `public/fonts` (Latin subset, SIL Open Font
- * License) and parsed with opentype.js, so letters are drawn as outlines. That
- * keeps PNG, ICO and SVG output identical and needs no font on the visitor's
- * device.
+ * Fonts are bundled as WOFF files in `public/fonts` (Latin subsets, open licences:
+ * see LICENSE.txt there) and parsed with opentype.js, so letters are drawn as
+ * outlines. That keeps PNG, ICO and SVG output identical and needs no font on the
+ * visitor's device.
  */
 export const fontChoices: FontChoice[] = [
   {
@@ -110,7 +110,8 @@ export function loadFont(fontId: string, weight: number): Promise<Font> {
     pending = (async () => {
       const [{ parse }, response] = await Promise.all([
         import("opentype.js"),
-        fetch(`/fonts/${choice.id}-latin-${w}-normal.woff`),
+        // The classic design has files of the same names. The server is told which ones are meant.
+        fetch(`/fonts/${choice.id}-latin-${w}-normal.woff?look=new`, { credentials: "omit" }),
       ]);
       if (!response.ok) throw new Error(`Could not load the ${choice.label} font`);
       return parse(await response.arrayBuffer());

@@ -3,7 +3,7 @@
 import { normalizeHex } from "./color";
 import { fontChoices, resolveWeight } from "./fonts";
 import { graphemes } from "./letters";
-import { untouched, type Touches } from "./pixels";
+import { lowestTouch, untouched, type Touches } from "./pixels";
 import { defaultDesign, defaultWebApp, type IconDesign, type Picture, type SiteMarks, type WebAppSettings, type Work } from "./types";
 
 export const emptyWork: Work = { design: defaultDesign, app: defaultWebApp, picture: null, touches: { 16: untouched, 32: untouched } };
@@ -94,12 +94,13 @@ function readApp(value: unknown): WebAppSettings {
     backgroundColor: colour(from.backgroundColor, base.backgroundColor),
     display: one(from.display, ["standalone", "minimal-ui", "browser", "fullscreen"], base.display),
     basePath: words(from.basePath, 200, base.basePath),
+    startUrl: words(from.startUrl, 200, base.startUrl),
     includeSvg: flag(from.includeSvg, base.includeSvg),
   };
 }
 
 const readTouches = (value: unknown, size: number): Touches =>
-  Array.isArray(value) && value.length === size * size && value.every((touch) => touch === null || (Number.isInteger(touch) && touch >= 0 && touch <= 0xffffffff)) ? (value as Touches) : untouched;
+  Array.isArray(value) && value.length === size * size && value.every((touch) => touch === null || (Number.isInteger(touch) && touch >= lowestTouch && touch <= 0xffffffff)) ? (value as Touches) : untouched;
 
 const readPicture = (value: unknown): Picture | null => {
   const from = record(value);

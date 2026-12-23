@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { cover } from "./corners";
-import { area, coloursOf, countTouched, cssColour, line, mirrored, overlay, packedHex, paint, pixelAt, runsOf, unpacked, untouched } from "./pixels";
+import { area, colourOf, coloursOf, countTouched, cssColour, type Dyes, groundTouch, inkTouch, line, mirrored, overlay, packedHex, paint, pixelAt, runsOf, touchOf, unpacked, untouched } from "./pixels";
 
 const blank = (size: number) => new Uint8ClampedArray(size * size * 4);
+/** The colours of an icon with a ground of one colour. */
+const dyes = (ground: string, ink: string): Dyes => {
+  const data = blank(16);
+  for (let cell = 0; cell < 256; cell++) data.set(unpacked(packedHex(ground)), cell * 4);
+  return { ground: data, ink: packedHex(ink), inked: true, field: [packedHex(ground)] };
+};
+const ember = dyes("#e8481c", "#ffffff");
+const lagoon = dyes("#0a6c80", "#c8fff2");
 
 describe("round corners", () => {
   it("are the same at all four corners, and as large as the shape", () => {
@@ -38,11 +46,34 @@ describe("painted pixels", () => {
 
   it("lies over the drawing without changing it", () => {
     const drawing = blank(16).fill(200);
-    const out = overlay(drawing, paint(untouched, 16, [17], 0));
+    const out = overlay(drawing, paint(untouched, 16, [17], 0), ember);
     expect(out[17 * 4 + 3]).toBe(0);
     expect(drawing[17 * 4 + 3]).toBe(200);
     expect(out[18 * 4 + 3]).toBe(200);
-    expect(overlay(drawing, untouched)).toBe(drawing);
+    expect(overlay(drawing, untouched, ember)).toBe(drawing);
+  });
+
+  it("changes with the colours of the design, when it was painted in one of them", () => {
+    const keptAs = (hex: string) => touchOf(packedHex(hex), 0, ember);
+    expect([keptAs("#ffffff"), keptAs("#e8481c")]).toEqual([inkTouch, groundTouch]);
+    // The soft edge of a white letter on Ember, taken up with the dropper: 128 of 255 parts of it are the letter.
+    // Red is 232 + (255 - 232) × 128 / 255 = 243.5, green 72 + 183 × 0.502 = 163.9, blue 28 + 227 × 0.502 = 141.9.
+    const edge = keptAs("#f4a48e");
+    expect(cssColour(colourOf(edge, 0, ember))).toBe("#f4a48e");
+    // The same share of Lagoon: 10 + 190 × 0.502 = 105.4, 108 + 147 × 0.502 = 181.8, 128 + 114 × 0.502 = 185.2.
+    expect([keptAs("#ffffff"), keptAs("#e8481c"), edge].map((touch) => cssColour(colourOf(touch, 0, lagoon)))).toEqual(["#c8fff2", "#0a6c80", "#69b6b9"]);
+    // Any other colour stays what it is.
+    expect(cssColour(colourOf(keptAs("#1f6feb"), 0, lagoon))).toBe("#1f6feb");
+  });
+
+  it("knows both ends of a gradient, and an emoji has no colour that could be meant", () => {
+    const slope: Dyes = { ...ember, field: [packedHex("#e8481c"), packedHex("#7a0000")] };
+    const end = touchOf(packedHex("#7a0000"), 0, slope);
+    expect(cssColour(colourOf(end, 200, { ...lagoon, field: [packedHex("#0a6c80"), packedHex("#003344")] }))).toBe("#003344");
+    // Without a second colour it is the only one there is.
+    expect(cssColour(colourOf(end, 200, lagoon))).toBe("#0a6c80");
+    const white = packedHex("#ffffff");
+    expect(touchOf(white, 0, { ...ember, inked: false })).toBe(white);
   });
 
   it("keeps the exact colour, also a half transparent one", () => {

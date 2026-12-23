@@ -14,11 +14,11 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
     answers: [
       {
         q: "Why does my icon look blurry at 16 pixels?",
-        a: "A 16 pixel icon has 256 pixels in total. Thin strokes, several letters, generous padding and fine detail all end up smaller than one pixel and get averaged into grey. FaviconForge moves the mark by less than a pixel so that its edges fall on the grid. The 16 px check names what is left and offers a simplified small version: one letter, the heaviest weight, no padding or no border. Larger icons keep your full design.",
+        a: "A 16 pixel icon has 256 pixels in total. Thin strokes, fine detail and several letters end up smaller than one pixel, and wide padding makes them smaller still. What covers only a part of a pixel turns grey. FaviconForge moves the mark by less than a pixel so that its edges fall on the grid. The 16 px check names what is left and offers a simplified small version: one letter, the heaviest weight, no padding or no border. Larger icons keep your full design.",
       },
       {
         q: "Can I paint the pixels myself?",
-        a: "Yes, for the 16 and the 32 pixel version. Open one of them in the generator and use the pencil, the eraser, the fill or the colour picker. A mirror paints both halves at once. The pixels you did not touch keep following the design, and the painted ones go into favicon.ico, the PNG files and favicon.svg.",
+        a: "Yes, for the 16 and the 32 pixel version. Open one of them in the generator and use the pencil, the eraser, the fill or the colour picker. A mirror paints both halves at once. The painted pixels go into favicon.ico, the PNG files and favicon.svg. Those in the colour of the letters or of the background change with the design later on, all others keep the colour you gave them.",
       },
       {
         q: "What kind of image should I upload?",
@@ -30,11 +30,11 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Which fonts can I use? Can I upload my own?",
-        a: "Seven open-source fonts are built in: Inter, Poppins, Playfair Display, Roboto Slab, JetBrains Mono, Bebas Neue and Pacifico. They are licensed under the SIL Open Font License, so icons made with them are free to use commercially. Font upload is not supported. If your logo uses another typeface, export it as an SVG or PNG and use the image source.",
+        a: "Seven open-source fonts are built in: Inter, Poppins, Playfair Display, Roboto Slab, JetBrains Mono, Bebas Neue and Pacifico. Their licences (the SIL Open Font License, and the Apache License for Roboto Slab) allow icons for commercial use. You cannot upload a font. If your logo uses another typeface, export it as an SVG or PNG and use it as a picture.",
       },
       {
         q: "How does the dark version work?",
-        a: "favicon.svg can hold a second set of colours with a rule that switches to it when the browser uses a dark theme. Chrome, Edge and Firefox follow it. PNG and ICO files have no such rule, so browsers that take those always show the light version.",
+        a: "favicon.svg can hold a second set of colours with a rule that switches to it when the browser uses a dark theme. Browsers such as Chrome, Edge and Firefox follow it. PNG and ICO files have no such rule, so browsers that take those always show the light version.",
       },
     ],
   },
@@ -72,7 +72,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
     answers: [
       {
         q: howToAdd,
-        a: "Copy the files to the root folder of your site and paste the snippet into the head of your pages. If the files live in another folder, set that folder in the generator and the paths in the snippet and manifest are updated. For Next.js, use the “ZIP for Next.js” download: it is laid out for the app directory, where Next.js writes the tags itself.",
+        a: "Copy the files to the root folder of your site and paste the snippet into the head of your pages. If the files live in another folder, set that folder in the generator, under Site: the paths in the snippet and in the manifest then lead there. For Next.js, use the “ZIP for Next.js” download: it is laid out for the app directory, where Next.js writes the tags itself.",
       },
       {
         q: "I replaced my favicon but the old one still shows. Why?",
@@ -80,7 +80,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "How do I tell my test site from the live one?",
-        a: "Switch on the marks for test sites. You get a second and a third set of the same icons, with a coloured corner, a bar or a dot, in folders named staging and local. A short script in head.html picks the right folder by the address of the page. For Next.js there is a setting instead.",
+        a: "Switch on the badges for test sites in the generator. You get a second and a third set of the same icons, with a coloured corner, a bar or a dot, in folders named staging and local. A short script in head.html picks the right folder by the address of the page. For Next.js there is a setting instead.",
       },
       {
         q: "What can I do with my old favicon.ico?",
@@ -88,7 +88,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Can I change the icon again later?",
-        a: "Yes. The ZIP has a folder named design in it. Drop the ZIP on the home page or on the generator and you go on where you stopped, on any computer.",
+        a: "Yes. The ZIP has a folder named design in it. Drop the ZIP on the home page or on the generator and you go on where you stopped. On another computer change to the new design first, with the button at the top.",
       },
     ],
   },
@@ -105,7 +105,7 @@ export const faqGroups: readonly { title: string; answers: readonly Answer[] }[]
       },
       {
         q: "Is my design saved?",
-        a: "Yes, in this browser. The design, the pixels you painted, your picture and the site details are kept on this device, so they are still there on your next visit. The icon on the home page is kept as well. Nothing is sent anywhere. “Start over” gives you an empty desk, and the privacy page has a button that deletes everything that is kept.",
+        a: "Yes, in this browser. The design, the pixels you painted, your picture and the site details are kept on this device, so they are still there on your next visit. The icon on the home page is kept as well. Nothing is sent anywhere. “Start over” takes you back to the first icon, and the privacy page has a button that deletes everything that is kept, in both designs.",
       },
     ],
   },

@@ -134,6 +134,13 @@ export function readPngHead(bytes: Uint8Array): { width: number; height: number;
   return { width: view.getUint32(16), height: view.getUint32(20), bits: depth * (channels[type] ?? 1), colours, alpha };
 }
 
+/** One of the four values of a pixel, taken out of its bits and stretched to 0…255. */
+function channel(mask: number): (value: number) => number {
+  const shift = mask ? 31 - Math.clz32(mask & -mask) : 0;
+  const most = mask >>> shift;
+  return (value) => (most ? (((value & mask) >>> shift) * 255) / most : 0);
+}
+
 /** The pixels of a bitmap as icon files hold it: colours from the bottom up, then a mask with one bit per pixel. */
 function readBitmap(bytes: Uint8Array): Omit<IcoEntry, "said" | "size" | "format"> {
   if (bytes.length < 12) return { width: 0, height: 0, bits: 0, problem: "cut" };
@@ -157,6 +164,12 @@ function readBitmap(bytes: Uint8Array): Omit<IcoEntry, "said" | "size" | "format
   if (mask > bytes.length) return { width, height, bits, problem: "cut" };
   const hasMask = mask + maskRow * height <= bytes.length;
 
+  // Pixels of 16 and 32 bits can say themselves which bits belong to which colour.
+  const own = packing === 3 && bits >= 16 ? [40, 44, 48].map((at) => view.getUint32(at, true)) : bits === 16 ? [0x7c00, 0x3e0, 0x1f] : [0xff0000, 0xff00, 0xff];
+  const [red, green, blue] = own.map(channel);
+  const [r, g, b] = own;
+  const alphaOf = channel(packing === 3 && header >= 56 ? view.getUint32(52, true) : ~(r | g | b));
+
   const pixels = new Uint8ClampedArray(width * height * 4);
   let seen = false;
   for (let y = 0; y < height; y++) {
@@ -168,14 +181,14 @@ function readBitmap(bytes: Uint8Array): Omit<IcoEntry, "said" | "size" | "format
         const index = (bytes[from + (place >> 3)] >> (8 - bits - (place & 7))) & (2 ** bits - 1);
         const at = table + Math.min(index, colours - 1) * step;
         pixels.set([bytes[at + 2], bytes[at + 1], bytes[at], 255], to);
-      } else if (bits === 16) {
-        const value = view.getUint16(from + x * 2, true);
-        pixels.set([((value >> 10) & 31) * 8.226, ((value >> 5) & 31) * 8.226, (value & 31) * 8.226, 255], to);
+      } else if (bits === 24) {
+        const at = from + x * 3;
+        pixels.set([bytes[at + 2], bytes[at + 1], bytes[at], 255], to);
       } else {
-        const at = from + (x * bits) / 8;
-        const alpha = bits === 32 ? bytes[at + 3] : 255;
+        const value = bits === 16 ? view.getUint16(from + x * 2, true) : view.getUint32(from + x * 4, true);
+        const alpha = bits === 16 ? 255 : alphaOf(value);
         if (alpha) seen = true;
-        pixels.set([bytes[at + 2], bytes[at + 1], bytes[at], alpha], to);
+        pixels.set([red(value), green(value), blue(value), alpha], to);
       }
     }
   }

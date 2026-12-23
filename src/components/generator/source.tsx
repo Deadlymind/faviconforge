@@ -54,7 +54,7 @@ function Letters() {
         <select className="field" value={fontId} onChange={(event) => change({ fontId: event.currentTarget.value, fontWeight: resolveWeight(event.currentTarget.value, fontWeight) })}>
           {fontChoices.map(({ id, label, style }) => (
             <option key={id} value={id}>
-              {`${label}, ${t(style).toLowerCase()}`}
+              {`${label} (${t(style)})`}
             </option>
           ))}
         </select>

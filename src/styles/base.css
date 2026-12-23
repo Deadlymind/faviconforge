@@ -34,6 +34,8 @@
   --k-radius: 0px;
   --k-font: var(--text);
   --k-display: var(--pixel);
+  /* Handjet is narrow and thin: the small headings in the windows of the kit need more of it. */
+  --k-heading: 1.45;
 }
 .dark {
   color-scheme: dark;
@@ -153,10 +155,6 @@ h3 {
 /* Other scripts borrow a font. It comes down until its small letters are as high as those of Handjet. */
 :root:is([lang="hi"], [lang="bn"], [lang="ja"], [lang="ko"], [lang="zh"]) :is(h1, h2, h3, dt, strong, .btn.main) {
   font-size-adjust: from-font;
-}
-/* The kit sets the small headings of its windows for a wider font. Handjet would be too small to read there. */
-:root:root .k-sheet :is(h2, h3) {
-  font-size-adjust: 0.6;
 }
 /* Names of files, sizes and what somebody typed keep their own order among words that run the other way. */
 :root[dir="rtl"] :is([data-user-content], .numbers, .needs strong, .old-needs b, .stage-tabs button):not(input) {

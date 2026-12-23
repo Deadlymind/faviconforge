@@ -5,7 +5,7 @@ import { toast } from "@/kit";
 import { clearWork, type Kept, keptWork } from "@/lib/kept";
 import { useLocale } from "@/use-locale";
 
-const nothing: Kept = { work: null, other: false, home: false };
+const nothing: Kept = { work: null, other: false, home: false, classic: false };
 
 /** Says what this browser keeps, and deletes it on request. */
 export function SavedWork() {
@@ -43,6 +43,7 @@ export function SavedWork() {
     ...(work ? [work.name ? t("The design for {name}", { name: work.name }) : t("One design"), work.painted ? plural(work.painted, "{count} painted pixel", "{count} painted pixels") : "", work.picture ? t("The picture {name}", { name: work.picture }) : ""] : []),
     kept?.other ? t("Another version, from a second tab") : "",
     kept?.home ? t("The icon you made on the home page") : "",
+    kept?.classic ? t("The icon you made in the classic design") : "",
   ].filter(Boolean);
   return (
     <section className="answers kept" aria-labelledby="kept-title">

@@ -5,7 +5,7 @@ import { MASKABLE_SAFE_RADIUS } from "./layout";
 import { letterOutline, renderIcon, canvasImageData } from "./render";
 import type { IconPackage } from "./package";
 import type { Sheet } from "./sheet";
-import { FILES } from "./snippets";
+import { FILES, siteName } from "./snippets";
 import type { Work } from "./types";
 
 export interface Check {
@@ -80,7 +80,7 @@ export function checkPackage(pkg: IconPackage, work: Work, sheet: Sheet, fontFai
   if (letters && fontFailed) checks.push({ id: "font", state: "warn", text: "The font did not load", detail: "The letters are drawn with a font of this device. Check the connection and pick the font again." });
   else if (letters && !letterOutline(sheet.layout("app", 512), design, sheet.assets)) checks.push({ id: "font", state: "tip", text: "These letters are not in the font", detail: "They are drawn with a font of this device. In favicon.svg every visitor sees a font of their own." });
 
-  if (!app.name.trim()) checks.push({ id: "name", state: "tip", text: "Your site has no name yet", detail: "Phones show the name under the icon. Until you type one, it is “My Site”." });
+  if (!app.name.trim()) checks.push({ id: "name", state: "tip", text: "Your site has no name yet", detail: "Phones show the name under the icon. Until you type one, it is “{name}”.", values: { name: siteName(app) } });
   // What needs attention comes first.
   const order = { warn: 0, tip: 1, good: 2 };
   return checks.sort((a, b) => order[a.state] - order[b.state]);

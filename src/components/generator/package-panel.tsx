@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { copy, readableSize } from "@/kit";
 import { useSay } from "@/lib/hooks";
 import type { PackageFile } from "@/lib/icon/package";
-import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextSitesSnippet, buildNextSnippet, buildSitesSnippet, fileGroups, FILES, siteName } from "@/lib/icon/snippets";
+import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextSitesSnippet, buildNextSnippet, buildSitesSnippet, fileGroups, FILES, siteName, themeOf } from "@/lib/icon/snippets";
 import { siteNames } from "@/lib/icon/marks";
 import type { WebAppSettings } from "@/lib/icon/types";
 import { useDesk } from "./desk-context";
@@ -152,7 +152,20 @@ function Site() {
         <span className="label">Folder the icons are served from</span>
         <input className="field" value={app.basePath} maxLength={200} placeholder="/" autoComplete="off" spellCheck={false} dir="ltr" data-user-content="" onChange={(event) => changeApp({ basePath: event.currentTarget.value }, "folder")} />
       </label>
-      <ColourField label="Theme colour (browser toolbar)" value={app.themeColor} onChange={(value) => changeApp({ themeColor: value }, "theme")} />
+      <label className="stack">
+        <span className="label">Start page of the installed site</span>
+        <input className="field" value={app.startUrl} maxLength={200} placeholder="/" autoComplete="off" spellCheck={false} dir="ltr" data-user-content="" onChange={(event) => changeApp({ startUrl: event.currentTarget.value }, "start")} />
+      </label>
+      <div className="stack">
+        <ColourField label="Theme colour (browser toolbar)" value={themeOf(work)} onChange={(value) => changeApp({ themeColor: value }, "theme")} />
+        {app.themeColor ? (
+          <button type="button" className="btn small" onClick={() => changeApp({ themeColor: "" })}>
+            Use the colour of the icon
+          </button>
+        ) : (
+          <p className="hint">It follows the background of the icon.</p>
+        )}
+      </div>
       <ColourField label="Splash screen background" value={app.backgroundColor} onChange={(value) => changeApp({ backgroundColor: value }, "splash")} />
       <label className="stack">
         <span className="label">When it is installed, open it in</span>
@@ -189,14 +202,14 @@ function Code() {
   const { pkg } = built;
   const code = useMemo(() => {
     if (!pkg) return "";
-    if (kind === "manifest") return buildManifest(work.app);
-    if (kind === "next") return `${buildNextSnippet(work.app, pkg.hasSvg)}${pkg.sites.length ? `\n${buildNextSitesSnippet(pkg.sites, pkg.hasSvg)}` : ""}`;
+    if (kind === "manifest") return buildManifest(work);
+    if (kind === "next") return `${buildNextSnippet(work, pkg.hasSvg)}${pkg.sites.length ? `\n${buildNextSitesSnippet(pkg.sites, pkg.hasSvg)}` : ""}`;
     if (kind === "inline") {
       const file = pkg.files.find(({ path }) => path === (pkg.hasSvg ? FILES.svg : FILES.png32));
       return file ? buildInlineSnippet(file) : "";
     }
-    return `${buildHtmlSnippet(work.app, pkg.hasSvg)}${pkg.sites.length ? `\n${buildSitesSnippet(pkg.sites)}` : ""}`;
-  }, [pkg, kind, work.app]);
+    return `${buildHtmlSnippet(work, pkg.hasSvg)}${pkg.sites.length ? `\n${buildSitesSnippet(pkg.sites)}` : ""}`;
+  }, [pkg, kind, work]);
   return (
     <div className="code">
       <Choices label="What to copy" unseen value={kind} options={kinds} onChange={setKind} />

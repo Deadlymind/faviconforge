@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SavedWork } from "@/components/site/saved-work";
+import { DesignNote } from "@/design/DesignSwitch";
 import "@/styles/reading.css";
 
 export const metadata: Metadata = {
@@ -28,7 +29,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "Cookies and local storage",
     body: [
       "FaviconForge does not use tracking or advertising cookies.",
-      "Your browser remembers your language, your theme, the icon on the home page and the work in the generator: the design, the painted pixels, your picture and the site details. After the first visit it also keeps a copy of the app itself, so that it opens without a connection.",
+      "Your browser remembers your language, your theme, the icon on the home page and the work in the generator: the design, the painted pixels, your picture and the site details. The classic design keeps its own icon beside it, and this one only reads that. After the first visit it also keeps a copy of the app itself, so that it opens without a connection.",
     ],
   },
   {
@@ -59,10 +60,11 @@ export default function PrivacyPage() {
             {body.map((text) => (
               <p key={text}>{text}</p>
             ))}
+            {title === "Cookies and local storage" ? <DesignNote /> : null}
           </div>
         </section>
       ))}
-      <p className="quiet">Last updated: December 22, 2026</p>
+      <p className="quiet">Last updated: December 23, 2026</p>
     </div>
   );
 }

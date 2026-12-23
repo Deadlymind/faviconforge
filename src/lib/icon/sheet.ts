@@ -1,7 +1,7 @@
 // One state of the work, drawn. Every size is drawn once, when somebody asks for it, and the
 // preview, the browser tab, the checks and the files all take it from here: they cannot disagree.
 import { resolveLayout, variantForSize, type Layout } from "./layout";
-import { countTouched, overlay } from "./pixels";
+import { countTouched, type Dyes, overlay, packedHex } from "./pixels";
 import { canvasImageData, context, createCanvas, drawMark, renderIcon, type RenderAssets } from "./render";
 import { bestFit, clean, type Fit } from "./snap";
 import type { IconLook, MarkShape, SiteMark, Variant } from "./types";
@@ -28,6 +28,8 @@ export interface Sheet {
   ink(size: 16 | 32): Uint8ClampedArray<ArrayBuffer>;
   /** The drawn icon without the pixels painted by hand. */
   plain(size: 16 | 32): Uint8ClampedArray<ArrayBuffer>;
+  /** The colours that painted pixels share with the design. */
+  dyes(size: 16 | 32): Dyes;
   data(purpose: Purpose, size: number): Uint8ClampedArray<ArrayBuffer>;
 }
 
@@ -80,12 +82,19 @@ export function makeSheet(look: IconLook, assets: RenderAssets, mark: SiteMark |
     return renderIcon(size, layout, design, assets, fit ? { content: content(purpose, size) } : {});
   });
 
+  const dyes = once((purpose, size): Dyes => ({
+    ground: canvasImageData(renderIcon(size, fitted(purpose, size).layout, design, assets, { content: createCanvas(size) })).data,
+    ink: packedHex(design.textColor),
+    inked: design.source === "text" || (design.source === "image" && design.tint),
+    field: (design.bgMode === "transparent" ? [] : design.bgMode === "solid" ? [design.bgColor] : [design.bgColor, design.bgColor2]).map(packedHex),
+  }));
+
   const canvas = once((purpose, size): HTMLCanvasElement => {
     const painted = purpose === "tab" && isSmall(size) && countTouched(touches[size]) > 0;
     if (!painted && !mark) return bare(purpose, size);
     const copy = createCanvas(size);
     const ctx = context(copy, true);
-    if (painted) ctx.putImageData(new ImageData(overlay(canvasImageData(bare(purpose, size)).data as Uint8ClampedArray<ArrayBuffer>, touches[size as 16 | 32]), size, size), 0, 0);
+    if (painted) ctx.putImageData(new ImageData(overlay(canvasImageData(bare(purpose, size)).data as Uint8ClampedArray<ArrayBuffer>, touches[size as 16 | 32], dyes(purpose, size)), size, size), 0, 0);
     else ctx.drawImage(bare(purpose, size), 0, 0);
     if (mark) drawMark(copy, fitted(purpose, size).layout, markShapeFor(purpose, design.marks.shape), mark, assets);
     return copy;
@@ -101,6 +110,7 @@ export function makeSheet(look: IconLook, assets: RenderAssets, mark: SiteMark |
     canvas,
     ink: (size) => canvasImageData(content("tab", size)).data as Uint8ClampedArray<ArrayBuffer>,
     plain: (size) => canvasImageData(bare("tab", size)).data as Uint8ClampedArray<ArrayBuffer>,
+    dyes: (size) => dyes("tab", size),
     data,
   };
 }

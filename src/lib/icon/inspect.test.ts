@@ -19,6 +19,33 @@ function png(width: number, height = width) {
 const found = (report: ReturnType<typeof inspect>) => report.needs.filter((need) => need.found).map(({ id }) => id);
 const problems = (report: ReturnType<typeof inspect>) => report.problems.map(({ title }) => title);
 
+/** An icon file with several bitmaps of one colour, in 4, 8 or 32 bits, as programs for Windows still write them. */
+function layered(pictures: readonly (readonly [side: number, bits: 4 | 8 | 32])[]) {
+  const parts = pictures.map(([side, bits]) => {
+    const colours = bits === 32 ? 0 : 2 ** bits;
+    const part = new Uint8Array(40 + colours * 4 + (side * bits * side) / 8 + 4 * Math.ceil(side / 32) * side);
+    const view = new DataView(part.buffer);
+    view.setUint32(0, 40, true);
+    view.setInt32(4, side, true);
+    view.setInt32(8, side * 2, true);
+    view.setUint16(12, 1, true);
+    view.setUint16(14, bits, true);
+    return { side, bits, part };
+  });
+  const bytes = new Uint8Array(6 + 16 * parts.length + parts.reduce((sum, { part }) => sum + part.length, 0));
+  const view = new DataView(bytes.buffer);
+  bytes.set([0, 0, 1, 0, parts.length]);
+  let at = 6 + 16 * parts.length;
+  parts.forEach(({ side, bits, part }, index) => {
+    bytes.set([side, side, 0, 0, 1, 0, bits], 6 + 16 * index);
+    view.setUint32(14 + 16 * index, part.length, true);
+    view.setUint32(18 + 16 * index, at, true);
+    bytes.set(part, at);
+    at += part.length;
+  });
+  return bytes;
+}
+
 describe("looking into icon files", () => {
   it("knows pictures by what they are, not by their names", () => {
     expect(pictureKind({ name: "favicon.ico", bytes: png(16) })).toBe("png");
@@ -73,7 +100,7 @@ describe("looking into icon files", () => {
       { name: "broken.ico", bytes: new Uint8Array([0, 0, 1, 0, 9, 0, 1]) },
     ]);
     expect(problems(report).sort()).toEqual(
-      ["{file} is really a {kind} file", "{file} has another size than its name", "A picture in {file} is not square", "{file} is not valid", "{file} names files that are not here", "{file} is damaged"].sort(),
+      ["{file} has the wrong ending", "{file} has another size than its name", "A picture in {file} is not square", "{file} is not valid", "{file} names files that are not here", "{file} is damaged"].sort(),
     );
     expect(report.problems.find(({ id }) => id === "absent index.html")?.values?.names).toBe("gone.png");
   });
@@ -124,6 +151,46 @@ describe("looking into icon files", () => {
   it("reads manifests and tags that were written by hand", () => {
     expect(readManifest('{"icons":[{"src":"a.png"},null,7]}')).toEqual([{ src: "a.png", sizes: "", purpose: "any" }]);
     expect(readManifest('{"compilerOptions":{}}')).toBeNull();
-    expect(readTags(`<LINK REL='apple-touch-icon' HREF='/a.png'><link href="b.svg" rel="icon"><link rel="stylesheet" href="c.css">`)).toEqual(["/a.png", "b.svg"]);
+    expect(readTags(`<LINK REL='apple-touch-icon' HREF='/a.png'><link href="b.svg" rel="icon"><link rel="stylesheet" href="c.css">`)).toEqual([{ src: "/a.png", sizes: "" }, { src: "b.svg", sizes: "" }]);
+    expect(readTags('<link rel=icon href=/favicon.ico sizes=32x32>\n<link\n  rel="shortcut icon"\n  data-href="no.png"\n  href="yes.png">')).toEqual([{ src: "/favicon.ico", sizes: "32x32" }, { src: "yes.png", sizes: "" }]);
+  });
+
+  it("takes the best version when a size is there more than once", () => {
+    const report = inspect([{ name: "app.ico", bytes: layered([[16, 4], [16, 32], [32, 32], [32, 8]]) }]);
+    expect(report.needs.slice(0, 2).map(({ found: one }) => one?.bits)).toEqual([32, 32]);
+    expect([front(report)?.bits, bestSource(report.pictures)?.bits]).toEqual([32, 32]);
+    // The versions with few colours are there for old screens, so nothing is wrong with them.
+    expect(report.problems).toEqual([]);
+    const mixed = inspect([{ name: "app.ico", bytes: layered([[16, 8], [32, 32]]) }]);
+    expect(mixed.problems).toMatchObject([{ title: "Some of the pictures have at most {colours} colours", values: { colours: 256 } }]);
+  });
+
+  it("compares the sizes in tags and manifests with the pictures", () => {
+    const icons = [{ src: "/icon-512.png", sizes: "512x512" }, { src: "/icon-512.png", sizes: "512x512", purpose: "maskable" }, { src: "favicon.ico", sizes: "64x64 32X32 16x16" }];
+    const report = inspect([
+      { name: "icon-512.png", bytes: png(256) },
+      { name: "favicon.ico", bytes: encodeIco([blank(16), blank(32)]) },
+      { name: "manifest.json", bytes: bytes(JSON.stringify({ icons })) },
+      { name: "index.html", bytes: bytes('<link rel="icon" sizes="any" href="favicon.ico"><link rel="icon" sizes="32x32" href="favicon.ico"><link rel="icon" sizes="32x32" href="https://a.example/other.png">') },
+    ]);
+    expect(problems(report)).toEqual(["{file} gives a wrong size", "{file} gives a wrong size"]);
+    expect(report.problems.map(({ values }) => values)).toEqual([
+      { file: "manifest.json", name: "icon-512.png", sizes: "512x512", width: 256, height: 256 },
+      { file: "manifest.json", name: "favicon.ico", sizes: "64x64", width: 32, height: 32 },
+    ]);
+  });
+
+  it("goes by what is inside, whatever the name says", () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 180, 0, 180, 3, 1, 17, 0, 2, 17, 1, 3, 17, 1, 0xff, 0xd9]);
+    const report = inspect([
+      { name: "apple-touch-icon.png", bytes: jpeg },
+      { name: "icon-60x60@2x.png", bytes: png(120) },
+      { name: "icon-60x60@3x.png", bytes: png(120) },
+    ]);
+    expect(report.problems).toMatchObject([
+      { title: "{file} has the wrong ending", values: { file: "apple-touch-icon.png", kind: "JPEG" } },
+      { title: "{file} has another size than its name", values: { file: "icon-60x60@3x.png", width: 120 } },
+    ]);
+    expect(report.needs.find(({ id }) => id === "180")?.found?.kind).toBe("jpeg");
   });
 });

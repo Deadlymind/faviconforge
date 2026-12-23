@@ -1,8 +1,16 @@
 // Pixels painted by hand. They lie over the drawn icon, one entry per pixel: whatever was not
 // touched keeps following the design when its colours or letters change.
 
-/** 0xRRGGBBAA, or null where nothing was painted. 0 is a see-through pixel. */
+/**
+ * What lies on one pixel: a colour as 0xRRGGBBAA (0 is see-through), or null where nothing was painted. A negative
+ * number is a colour of the design and changes with it, in the dark version too: -1 is the background as it is at
+ * this place, -256 the colour of the letters, and in between are the mixtures of both. -257 and -258 are the two
+ * colours of the background wherever they are put.
+ */
 export type Touch = number | null;
+export const groundTouch = -1;
+export const inkTouch = -256;
+export const lowestTouch = -258;
 /** Row by row. An empty list means that nothing was painted at all. */
 export type Touches = readonly Touch[];
 
@@ -15,21 +23,70 @@ export const pixelAt = (data: ArrayLike<number>, cell: number): number => packed
 
 export const countTouched = (touches: Touches): number => touches.reduce<number>((sum, touch) => (touch === null ? sum : sum + 1), 0);
 
-/** Puts one colour (or null, to give the pixels back to the design) on some cells. */
-export function paint(touches: Touches, size: number, cells: readonly number[], value: Touch): Touches {
+/** Puts something on some cells: the same everywhere, or what `value` says for each. Null gives the pixels back to the design. */
+export function paint(touches: Touches, size: number, cells: readonly number[], value: Touch | ((cell: number) => Touch)): Touches {
   const before: Touches = touches.length ? touches : new Array<Touch>(size * size).fill(null);
-  if (cells.every((cell) => before[cell] === value)) return touches;
   const next = before.slice();
-  for (const cell of cells) if (cell >= 0 && cell < next.length) next[cell] = value;
+  for (const cell of cells) if (cell >= 0 && cell < next.length) next[cell] = typeof value === "function" ? value(cell) : value;
+  if (next.every((touch, cell) => touch === before[cell])) return touches;
   return next.every((touch) => touch === null) ? untouched : next;
 }
 
+/** The colours of a design, as painted pixels use them. */
+export interface Dyes {
+  /** The icon without its mark, pixel by pixel. */
+  ground: ArrayLike<number>;
+  /** The colour of the letters, or of a picture in one colour. */
+  ink: number;
+  /** False when the mark has colours of its own, as an emoji has. */
+  inked: boolean;
+  /** The colours of the background: none, one, or both ends of a gradient. */
+  field: readonly number[];
+}
+
+/** The colour that something painted has in this design. */
+export function colourOf(touch: number, cell: number, { ground, ink, field }: Dyes): number {
+  if (touch >= 0) return touch;
+  if (touch < inkTouch) return field[inkTouch - 1 - touch] ?? field[0] ?? 0;
+  const share = (groundTouch - touch) / 255;
+  const [r, g, b, a] = unpacked(pixelAt(ground, cell));
+  const under = (a / 255) * (1 - share);
+  const whole = share + under;
+  if (!whole) return 0;
+  const [inkR, inkG, inkB] = unpacked(ink);
+  const mix = (above: number, below: number) => Math.round((above * share + below * under) / whole);
+  return packed(mix(inkR, r), mix(inkG, g), mix(inkB, b), Math.round(whole * 255));
+}
+
+/** A canvas rounds: colours that differ by a step or two are the same. */
+const alike = (a: number, b: number): boolean => {
+  const other = unpacked(b);
+  return unpacked(a).every((part, at) => Math.abs(part - other[at]) <= 2);
+};
+
+/** What to keep for a colour that is painted here. A colour of the design stays tied to it, any other is what it is. */
+export function touchOf(colour: number, cell: number, dyes: Dyes): number {
+  const { ground, ink, inked, field } = dyes;
+  if (inked && colour === ink) return inkTouch;
+  const here = pixelAt(ground, cell);
+  if (alike(colour, here)) return groundTouch;
+  if (field.includes(colour)) return inkTouch - 1 - field.indexOf(colour);
+  if (!inked) return colour;
+  // The soft edge of a letter, taken up with the dropper: how much of it is the letter?
+  const [from, to, now] = [unpacked(here), unpacked(ink), unpacked(colour)];
+  const widest = [0, 1, 2].reduce((best, at) => (Math.abs(to[at] - from[at]) > Math.abs(to[best] - from[best]) ? at : best), 0);
+  const across = to[widest] - from[widest];
+  const share = !from[3] ? now[3] / 255 : Math.abs(across) < 24 ? 0 : (now[widest] - from[widest]) / across;
+  const mixture = groundTouch - Math.round(share * 255);
+  return mixture < groundTouch && mixture > inkTouch && alike(colourOf(mixture, cell, dyes), colour) ? mixture : colour;
+}
+
 /** The drawn icon with the painted pixels on top. */
-export function overlay(data: Uint8ClampedArray<ArrayBuffer>, touches: Touches): Uint8ClampedArray<ArrayBuffer> {
+export function overlay(data: Uint8ClampedArray<ArrayBuffer>, touches: Touches, dyes: Dyes): Uint8ClampedArray<ArrayBuffer> {
   if (!touches.length) return data;
   const out = data.slice();
   touches.forEach((touch, cell) => {
-    if (touch !== null) out.set(unpacked(touch), cell * 4);
+    if (touch !== null) out.set(unpacked(colourOf(touch, cell, dyes)), cell * 4);
   });
   return out;
 }

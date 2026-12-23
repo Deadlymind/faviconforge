@@ -8,6 +8,29 @@ const picture = (width: number, height = width) => {
   return { width, height, data };
 };
 
+/** An icon of 16 × 16 pixels that are all the same, as other programs write it: any depth, any order of the colours. */
+function foreign(bits: 16 | 32, value: number, masks: readonly number[] = [], header = 40) {
+  const table = header === 40 ? masks.length * 4 : 0;
+  const length = header + table + (16 * bits * 16) / 8 + 64;
+  const bytes = new Uint8Array(22 + length);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, bits, 0]);
+  view.setUint32(14, length, true);
+  view.setUint32(18, 22, true);
+  view.setUint32(22, header, true);
+  view.setInt32(26, 16, true);
+  view.setInt32(30, 32, true);
+  view.setUint16(34, 1, true);
+  view.setUint16(36, bits, true);
+  view.setUint32(38, masks.length ? 3 : 0, true);
+  masks.forEach((mask, index) => view.setUint32(62 + index * 4, mask, true));
+  for (let cell = 0, at = 22 + header + table; cell < 256; cell++, at += bits / 8) {
+    if (bits === 16) view.setUint16(at, value, true);
+    else view.setUint32(at, value, true);
+  }
+  return Array.from(decodeIco(bytes)[0].pixels?.slice(0, 4) ?? []);
+}
+
 describe("writing and reading ICO files", () => {
   it("gives back every pixel of every size", () => {
     const pictures = [picture(16), picture(32), picture(48)];
@@ -38,6 +61,19 @@ describe("writing and reading ICO files", () => {
     const { pixels } = entries[0];
     expect(pixels?.[3]).toBe(0);
     expect(Array.from((pixels ?? []).slice((5 * 32 + 5) * 4, (5 * 32 + 5) * 4 + 4))).toEqual([0, 0, 128, 255]);
+  });
+
+  it("reads the colours in the order in which the file says they are", () => {
+    // 5, 6 and 5 bits. The largest number that fits is always the full colour, and 16 of 31 are 132 of 255.
+    const wide = [0xf800, 0x07e0, 0x001f];
+    expect([0xf800, 0x07e0, 0x001f, 0x8000].map((value) => foreign(16, value, wide))).toEqual([[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [132, 0, 0, 255]]);
+    // Without a word about it there are 5 bits for each.
+    expect(foreign(16, 0x03e0)).toEqual([0, 255, 0, 255]);
+    // Red first in memory, where Windows has blue.
+    expect(foreign(32, 0x80ff0000, [0xff, 0xff00, 0xff0000])).toEqual([0, 0, 255, 128]);
+    expect(foreign(32, 0x80ff0000)).toEqual([255, 0, 0, 128]);
+    // The longer head has a mask for the transparency as well.
+    expect(foreign(32, 0x0000ff80, [0xff000000, 0xff0000, 0xff00, 0xff], 108)).toEqual([0, 0, 255, 128]);
   });
 
   it("says no to other files, and keeps going when one picture is cut off", () => {

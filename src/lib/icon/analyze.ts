@@ -3,7 +3,7 @@ import { contrastRatio, hexToRgb, mixRgb, type Rgb } from "./color";
 import { getFontChoice, heaviestWeight } from "./fonts";
 import { gradientLine, resolveLayout, type Layout } from "./layout";
 import { countGraphemes } from "./letters";
-import { unpacked, type Touches } from "./pixels";
+import { colourOf, type Dyes, groundTouch, inkTouch, unpacked, type Touches } from "./pixels";
 import { canvasImageData, renderIcon } from "./render";
 import { makeSheet, type Sheet } from "./sheet";
 import type { IconDesign, SmallVariant } from "./types";
@@ -55,12 +55,18 @@ export function groundAt(layout: Layout, cell: number): Rgb | null {
 }
 
 /** The mark with the pixels painted by hand: one that stands out from the background belongs to it. */
-function withTouches(ink: Uint8ClampedArray, touches: Touches, layout: Layout): Uint8ClampedArray {
+function withTouches(ink: Uint8ClampedArray, touches: Touches, layout: Layout, dyes: Dyes): Uint8ClampedArray {
   if (!touches.length) return ink;
   const out = ink.slice();
   touches.forEach((touch, cell) => {
     if (touch === null) return;
-    const [r, g, b, a] = unpacked(touch);
+    // The colour of the letters, or a part of it.
+    if (touch <= groundTouch && touch >= inkTouch) {
+      const [r, g, b] = unpacked(dyes.ink);
+      out.set([r, g, b, groundTouch - touch], cell * 4);
+      return;
+    }
+    const [r, g, b, a] = unpacked(colourOf(touch, cell, dyes));
     const behind = groundAt(layout, cell);
     const part = a > 127 && (!behind || contrastRatio([r, g, b], behind) >= 1.35);
     out.set(part ? [r, g, b, 255] : [0, 0, 0, 0], cell * 4);
@@ -83,7 +89,7 @@ export function analyzeCrispness(sheet: Sheet, tabs: "both" | "light" | "dark" =
   const offer = (fix: "firstLetter" | "noPadding" | "noBorder" | "bolder"): Fix | undefined => (applied(fix) ? undefined : fix);
   const painted = touches[16].some((touch) => touch !== null);
 
-  const content = withTouches(sheet.ink(16), touches[16], layout);
+  const content = withTouches(sheet.ink(16), touches[16], layout, sheet.dyes(16));
   let minX = size;
   let minY = size;
   let maxX = -1;

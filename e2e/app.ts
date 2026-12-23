@@ -1,5 +1,5 @@
 // Helpers for the journeys through this app.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Download, expect, type Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { settle } from "./site";
@@ -10,6 +10,9 @@ mkdirSync(pictures, { recursive: true });
 mkdirSync(reports, { recursive: true });
 
 export const note = (name: string, content: unknown): void => writeFileSync(`${reports}/${name}`, typeof content === "string" ? content : JSON.stringify(content, null, 1));
+
+/** Puts a finished file aside, to be taken apart after the run. */
+export const keep = (name: string, path: string): void => copyFileSync(path, `${reports}/${name}`);
 
 /** Waits until no pixel is turning over any more. */
 export const still = (page: Page) =>

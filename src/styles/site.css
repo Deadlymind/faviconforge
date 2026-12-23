@@ -91,7 +91,8 @@ html:not(.dark) .theme-button svg:last-child {
   }
 }
 @media (max-width: 860px) {
-  .site-tabs {
+  .site-tabs,
+  .site-tools .ld-design {
     display: none;
   }
   .pages-button {

@@ -8,7 +8,7 @@ import { nightOf } from "./night";
 import { packedHex, paint, untouched } from "./pixels";
 import { presets, withPreset } from "./presets";
 import { bestFit } from "./snap";
-import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextManifest, buildSitesSnippet, normalizeBasePath } from "./snippets";
+import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextManifest, buildSitesSnippet, normalizeBasePath, normalizeStart, themeOf } from "./snippets";
 import { asTouches, markFromPixels, workFrom } from "./take-over";
 import type { Sheet } from "./sheet";
 import { defaultDesign, defaultWebApp, type Picture } from "./types";
@@ -122,26 +122,49 @@ describe("letters", () => {
 
 describe("tags and manifests", () => {
   const app = { ...defaultWebApp, name: 'Ducks & "Drakes"', basePath: "assets/icons" };
+  const site = { app, design: defaultDesign };
+  type Manifest = { name: string; short_name: string; start_url: string; theme_color: string; icons: { src: string; purpose: string }[] };
+  const manifestOf = (change: Partial<typeof app>) => JSON.parse(buildManifest({ ...site, app: { ...app, ...change } })) as Manifest;
   it("writes one tag per file, with the folder and safe quotes", () => {
-    const html = buildHtmlSnippet({ ...app, basePath: '/a"b/' }, true);
+    const html = buildHtmlSnippet({ ...site, app: { ...app, basePath: '/a"b/' } }, true);
     expect(html).not.toContain('"b/fav');
     expect(html.match(/<link/g)).toHaveLength(6);
     // Only without an SVG may the ICO say that it has the size of a tab: Chrome would take it.
     expect(html).toContain('favicon.ico" sizes="32x32"');
-    expect(buildHtmlSnippet(app, false)).not.toContain("svg");
-    expect(buildHtmlSnippet(app, false)).toContain('favicon.ico" sizes="16x16 32x32 48x48"');
+    expect(buildHtmlSnippet(site, false)).not.toContain("svg");
+    expect(buildHtmlSnippet(site, false)).toContain('favicon.ico" sizes="16x16 32x32 48x48"');
+  });
+  it("keeps the manifest on the site itself when the icons lie on another one", () => {
+    const html = buildHtmlSnippet({ ...site, app: { ...app, basePath: "https://cdn.example/x" } }, true);
+    expect(html).toContain('<link rel="manifest" href="/site.webmanifest">');
+    expect(html).toContain('href="https://cdn.example/x/favicon.svg"');
+    expect(manifestOf({ basePath: "https://cdn.example/x" }).icons[0].src).toBe("https://cdn.example/x/icon-192.png");
+    expect(buildHtmlSnippet(site, true)).toContain('<link rel="manifest" href="/assets/icons/site.webmanifest">');
+  });
+  it("gives the browser toolbar the colour of the icon, until somebody chooses one", () => {
+    const with_ = (themeColor: string, bgMode: "solid" | "transparent") => ({ app: { ...app, themeColor }, design: { ...defaultDesign, bgColor: "#0a6c80", bgMode } });
+    expect([with_("", "solid"), with_("", "transparent"), with_("#123456", "solid")].map(themeOf)).toEqual(["#0a6c80", "#ffffff", "#123456"]);
+    expect(buildHtmlSnippet(with_("", "solid"), true)).toContain('<meta name="theme-color" content="#0a6c80">');
+    expect(buildNextManifest(with_("", "solid"))).toContain('theme_color: "#0a6c80"');
+    expect(manifestOf({}).theme_color).toBe("#e8481c");
+  });
+  it("starts an installed site where its owner says", () => {
+    // Looked up against the address of the manifest, "?from=home" and "shop/" would lead into the folder of the icons.
+    expect(["", "/", "shop/", " \\shop", "?from=home", "./", "https://a.example/b"].map(normalizeStart)).toEqual(["/", "/", "/shop/", "/shop", "/?from=home", "./", "https://a.example/b"]);
+    expect(manifestOf({ startUrl: "shop/" }).start_url).toBe("/shop/");
+    expect(buildNextManifest({ ...site, app: { ...app, startUrl: "shop/" } })).toContain('start_url: "/shop/"');
   });
   it("normalises folders", () => {
     expect(["", "icons", "/icons/", "https://cdn.example/x", "./img", " \\img\\icons"].map(normalizeBasePath)).toEqual(["/", "/icons/", "/icons/", "https://cdn.example/x/", "./img/", "/img/icons/"]);
   });
   it("writes valid manifests", () => {
-    const manifest = JSON.parse(buildManifest(app)) as { name: string; short_name: string; icons: { src: string; purpose: string }[] };
+    const manifest = manifestOf({});
     expect(manifest.name).toBe('Ducks & "Drakes"');
     expect(manifest.short_name).toBe(manifest.name);
     expect(manifest.icons[0].src).toBe("/assets/icons/icon-192.png");
     expect(manifest.icons.filter(({ purpose }) => purpose === "maskable")).toHaveLength(2);
-    expect((JSON.parse(buildManifest({ ...app, basePath: "./icons" })) as typeof manifest).icons[0].src).toBe("icon-192.png");
-    expect(buildNextManifest(app)).toContain('name: "Ducks & \\"Drakes\\""');
+    expect(manifestOf({ basePath: "./icons" }).icons[0].src).toBe("icon-192.png");
+    expect(buildNextManifest(site)).toContain('name: "Ducks & \\"Drakes\\""');
   });
   it("puts a file into one line", () => {
     expect(buildInlineSnippet({ mime: "image/svg+xml", bytes: new TextEncoder().encode("<svg/>") })).toBe('<link rel="icon" href="data:image/svg+xml;base64,PHN2Zy8+">');
@@ -151,7 +174,9 @@ describe("tags and manifests", () => {
     const body = script.replace(/<\/?script>/g, "");
     const run = (hostname: string) => {
       const link = { href: `https://${hostname}/icons/favicon.svg` };
-      new Function("location", "document", body)({ hostname }, { querySelectorAll: () => [link] });
+      // A page may have a name "folder" of its own. Twice the same one would be a mistake that stops all of it.
+      const page = "const folder = 1;";
+      new Function("location", "document", page + body)({ hostname }, { querySelectorAll: () => [link] });
       return link.href.slice(link.href.indexOf("/icons"));
     };
     expect(["example.com", "staging.example.com", "localhost", "[::1]", "127.0.0.1", "test.example.com"].map(run)).toEqual(["/icons/favicon.svg", "/icons/staging/favicon.svg", "/icons/local/favicon.svg", "/icons/local/favicon.svg", "/icons/local/favicon.svg", "/icons/staging/favicon.svg"]);

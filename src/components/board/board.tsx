@@ -19,7 +19,6 @@ type Props = {
   /** The colours the page is delivered with. */
   first?: readonly string[];
   onStroke: (stroke: Stroke) => void;
-  onStrokeEnd?: () => void;
   label: string;
   hint: string;
   /** The page scrolls when a finger moves up or down over the board. */
@@ -36,11 +35,13 @@ const colourAt = (data: ArrayLike<number>, cell: number): string => {
 };
 
 /** The icon as large squares. They are flipped by click, drag, finger or keyboard. */
-export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, scrolls = false, axisX = false, axisY = false, className = "" }: Props) {
+export function Board({ size, data, first, onStroke, label, hint, scrolls = false, axisX = false, axisY = false, className = "" }: Props) {
   const say = useSay();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const stroke = useRef<{ first: number; last: number; waiting: boolean; x: number } | null>(null);
+  const stroke = useRef<{ first: number; last: number; waiting: boolean; x: number; y: number } | null>(null);
+  /** A stroke made with the keys goes on until Shift is let go, or the cursor moves without it. */
+  const pressed = useRef(false);
   const [cursor, setCursor] = useState(size * (size / 2) + size / 2);
   const [byKeys, setByKeys] = useState(false);
   const colours = useMemo(() => (data ? Array.from({ length: size * size }, (_, cell) => colourAt(data, cell)) : (first ?? new Array<string>(size * size).fill("transparent"))), [data, first, size]);
@@ -75,13 +76,16 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
   };
 
   const down = (event: PointerEvent) => {
+    // With a second finger somebody wants to zoom: the first one does not paint any more.
+    if (!event.isPrimary && stroke.current?.waiting) stroke.current = null;
     if (event.button !== 0 || !event.isPrimary) return;
     const cell = cellAt(event);
     if (cell === null) return;
-    // A finger may be about to scroll: it paints when it is lifted, or moves sideways.
-    const waiting = scrolls && event.pointerType === "touch";
+    // A finger may be about to scroll or to zoom: it paints when it is lifted, or once it moves on.
+    const waiting = event.pointerType === "touch";
     if (!waiting) event.currentTarget.setPointerCapture(event.pointerId);
-    stroke.current = { first: cell, last: cell, waiting, x: event.clientX };
+    pressed.current = false;
+    stroke.current = { first: cell, last: cell, waiting, x: event.clientX, y: event.clientY };
     setCursor(cell);
     setByKeys(false);
     if (!waiting) onStroke({ cells: [cell], start: true, first: cell });
@@ -91,7 +95,8 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
     if (!now || !event.isPrimary) return;
     const cell = cellAt(event);
     if (now.waiting) {
-      if (Math.abs(event.clientX - now.x) < 8) return;
+      // Up and down is for the page, where the page scrolls.
+      if (Math.hypot(event.clientX - now.x, scrolls ? 0 : event.clientY - now.y) < 8) return;
       now.waiting = false;
       onStroke({ cells: [now.first], start: true, first: now.first });
     }
@@ -104,12 +109,12 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
     stroke.current = null;
     if (!now) return;
     if (now.waiting) onStroke({ cells: [now.first], start: true, first: now.first });
-    onStrokeEnd?.();
   };
   const cancel = () => {
-    const now = stroke.current;
     stroke.current = null;
-    if (now && !now.waiting) onStrokeEnd?.();
+  };
+  const release = () => {
+    pressed.current = false;
   };
 
   const keys = (event: KeyboardEvent) => {
@@ -123,13 +128,16 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
       const cell = Math.min(size - 1, Math.max(0, next[1])) * size + Math.min(size - 1, Math.max(0, next[0]));
       setCursor(cell);
       setByKeys(true);
-      // With Shift the pen stays down.
-      if (event.shiftKey && cell !== cursor) onStroke({ cells: [cell], start: false, first: cursor });
+      if (!event.shiftKey) release();
+      else if (cell !== cursor) {
+        onStroke(pressed.current ? { cells: [cell], start: false, first: cursor } : { cells: [cell], start: true, first: cell });
+        pressed.current = true;
+      }
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       setByKeys(true);
       onStroke({ cells: [cursor], start: true, first: cursor });
-      onStrokeEnd?.();
+      pressed.current = true;
     }
   };
 
@@ -155,12 +163,14 @@ export function Board({ size, data, first, onStroke, onStrokeEnd, label, hint, s
         tabIndex={0}
         aria-label={label}
         aria-describedby={id}
-        style={{ "--size": size, touchAction: scrolls ? "pan-y pinch-zoom" : "none" } as CSSProperties}
+        style={{ "--size": size, touchAction: scrolls ? "pan-y pinch-zoom" : "pinch-zoom" } as CSSProperties}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={cancel}
         onKeyDown={keys}
+        onKeyUp={(event) => event.key === "Shift" && release()}
+        onBlur={release}
       >
         {colours.map((background, cell) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a pixel is its place

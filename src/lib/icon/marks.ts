@@ -1,4 +1,4 @@
-// The marks for test sites. All of them are drawn from whole sixteenths of the icon, so they are
+// The marks for test sites, called badges on the page. All of them are drawn from whole sixteenths of the icon, so they are
 // sharp in every size, from the 16 px tab icon up.
 import type { MarkShape, SiteMark } from "./types";
 

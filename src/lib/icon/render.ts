@@ -182,13 +182,16 @@ export function makeEmojiSprite(emoji: string): EmojiSprite | null {
   let sprite: EmojiSprite | null = null;
   if (emoji) {
     const dim = 448;
-    const fontSize = 256;
     // Drawn on the alphabetic baseline, as the <text> of favicon.svg is: "middle" here and "central" there are
     // not the same line for an emoji font, and the SVG icon sat about 8% too low.
     const anchorY = Math.round(dim * 0.7);
     const canvas = createCanvas(dim);
     const ctx = context(canvas, true);
-    ctx.font = `${fontSize}px ${EMOJI_FONT_STACK}`;
+    const fontOf = (size: number) => `${size}px ${EMOJI_FONT_STACK}`;
+    ctx.font = fontOf(256);
+    // An emoji made of several parts is one picture only where the device knows it. Elsewhere its parts stand side by side.
+    const fontSize = Math.min(256, Math.floor((256 * 0.94 * dim) / Math.max(1, ctx.measureText(emoji).width)));
+    ctx.font = fontOf(fontSize);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#000000";

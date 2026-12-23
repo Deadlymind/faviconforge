@@ -130,7 +130,9 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
         </fieldset>
       </div>
       <div className="hero-words">
-        <p>That tiny square in the tab is your whole brand at 16 pixels. Paint it by hand here, and take home every icon a website needs.</p>
+        <p>
+          <span className="hero-why">That tiny square in the tab is your whole brand at 16 pixels.</span> <span>Make your favicon here, and take home every icon a website needs.</span>
+        </p>
         <div className="hero-buttons">
           <Link href="/generator/" className="btn main" onClick={onOpen}>
             Open in the generator
@@ -143,7 +145,7 @@ export function Hero({ work, drawing, onType, onPreset, onStroke, onPicture, onO
       </div>
       <div className="squares">
         <div className="squares-board">
-          <Board size={16} data={sheet?.data("tab", 16) ?? null} first={firstCells} onStroke={stroke} scrolls label="Your icon, 16 by 16 pixels" hint="Arrow keys move the cursor, the space bar flips a pixel." />
+          <Board size={16} data={sheet?.data("tab", 16) ?? null} first={firstCells} onStroke={stroke} scrolls label="Your icon, 16 by 16 pixels" hint="Arrow keys move the cursor, the space bar flips a pixel. With Shift the arrow keys flip pixels as well." />
           <div className="squares-note">
             <p role="status">
               {full ? (

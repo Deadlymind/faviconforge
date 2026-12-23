@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useHistory, useIntake } from "@/kit";
 import { sendFiles } from "@/lib/handover";
@@ -13,7 +13,6 @@ import { makeSheet } from "@/lib/icon/sheet";
 import { whyNoSvg } from "@/lib/icon/svg";
 import { darkened, type IconDesign, type Picture, type Work } from "@/lib/icon/types";
 import { changed, emptyWork, sameMark } from "@/lib/icon/work";
-import { forgetOld } from "@/lib/kept";
 import { tabPicture, wear } from "@/lib/live";
 import { usePackage } from "@/lib/use-package";
 import { useDrawing } from "@/lib/use-sheet";
@@ -30,18 +29,42 @@ import { useOpening } from "./use-opening";
 
 const none = emptyWork.touches;
 const paintedIn = ({ touches }: Work): number => countTouched(touches[16]) + countTouched(touches[32]);
+/** The size whose painted pixels are all that differs between two states. */
+const sizeApart = (a: Work, b: Work): "16" | "32" | null => (a.design !== b.design || a.picture !== b.picture ? null : a.touches[16] !== b.touches[16] ? "16" : a.touches[32] !== b.touches[32] ? "32" : null);
 
 export function Desk() {
   useLocale();
   const say = useSay();
   const router = useRouter();
-  const history = useHistory<Work>(emptyWork);
-  const { value: work, set, undo, redo, canUndo, canRedo } = history;
-  const draft = useOpening(history);
+  const own = useHistory<Work>(emptyWork);
+  const { value: work, set, undo: back, redo: forth, canUndo, canRedo } = own;
   const drawing = useDrawing(work);
   const built = usePackage(work, drawing);
   const [view, show] = useState<View>("16");
   const [pane, setPane] = useState<Pane>("paint");
+
+  // A step through painted pixels leads to their size. On another view nothing would be seen of it.
+  const [stepped, setStepped] = useState<Work | null>(null);
+  if (stepped && stepped !== work) {
+    const size = sizeApart(stepped, work);
+    setStepped(null);
+    if (size && size !== view && view !== "browser") show(size);
+    if (size) setPane("paint");
+  }
+  const here = useRef(own);
+  useEffect(() => {
+    here.current = own;
+  });
+  const undo = useCallback(() => {
+    if (here.current.canUndo) setStepped(here.current.value);
+    back();
+  }, [back]);
+  const redo = useCallback(() => {
+    if (here.current.canRedo) setStepped(here.current.value);
+    forth();
+  }, [forth]);
+  const history = useMemo(() => ({ ...own, undo, redo }), [own, undo, redo]);
+  const draft = useOpening(history);
   const [brush, dip] = useState<Brush>({ tool: "pencil", ink: null, mirror: { x: false, y: false } });
   const setBrush = useCallback((next: Partial<Brush>) => dip((now) => ({ ...now, ...next })), []);
 
@@ -109,13 +132,12 @@ export function Desk() {
     toast(t("There is no design in {name}", { name: file.name }), { description: t("So here are the icons that are in it.") });
     router.push("/inspector/");
   };
-  const intake = useIntake({ accept: `${pictureTypes},.zip,application/zip`, onFiles: (files) => void take(files), dropText: say("Drop a picture, or a ZIP from here to go on with it") });
+  const intake = useIntake({ accept: `${pictureTypes},.zip,application/zip`, onFiles: (files) => void take(files), dropText: say("Drop a picture, or a ZIP that was made here") });
   const { pick } = intake;
 
   const startOver = useCallback(() => {
     if (work === emptyWork) return;
     set(emptyWork);
-    forgetOld();
     toast(t("Started over"), { action: { label: t("Undo"), onClick: undo } });
   }, [work, set, undo]);
 

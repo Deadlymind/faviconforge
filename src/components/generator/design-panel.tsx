@@ -3,9 +3,12 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Drawn } from "@/components/places/drawn";
 import { useSay } from "@/lib/hooks";
 import { partnerOf } from "@/lib/icon/color";
+import { fontCovers } from "@/lib/icon/fonts";
+import { graphemes } from "@/lib/icon/letters";
 import { markPaths, siteNames } from "@/lib/icon/marks";
 import { nightIsGiven, nightOf } from "@/lib/icon/night";
 import { presets, wears, withPreset } from "@/lib/icon/presets";
+import { markFont } from "@/lib/icon/render";
 import { makeSheet } from "@/lib/icon/sheet";
 import type { BackgroundMode, IconDesign, MarkShape, ShapeKind, SiteMark, SmallVariant } from "@/lib/icon/types";
 import { limits } from "@/lib/icon/work";
@@ -190,13 +193,14 @@ function TestSites() {
   const { marks } = work.design;
   const set = (id: SiteMark["id"], next: Partial<SiteMark>, label?: string) => change((now) => ({ marks: { ...now.marks, sites: now.marks.sites.map((site) => (site.id === id ? { ...site, ...next } : site)) } }), label);
   const shown = drawing?.look.design.marks.enabled ? drawing : null;
+  const font = shown?.assets.fonts.get(markFont);
   const sheets = useMemo(() => (shown ? shown.look.design.marks.sites.map((site) => ({ site, sheet: makeSheet(shown.look, shown.assets, site) })) : []), [shown]);
   return (
     <Part title="Test sites" state={marks.enabled ? "On" : "Off"}>
-      <Toggle label="Mark the icons of test sites" checked={marks.enabled} onChange={(on) => change((now) => ({ marks: { ...now.marks, enabled: on } }))} hint="The package gets extra sets for staging and for your own computer, so that you never mix up the tabs." />
+      <Toggle label="Put a badge on the icons of test sites" checked={marks.enabled} onChange={(on) => change((now) => ({ marks: { ...now.marks, enabled: on } }))} hint="The package gets extra sets for staging and for your own computer, so that you never mix up the tabs." />
       {marks.enabled ? (
         <>
-          <Choices label="Mark" value={marks.shape} options={markShapes} onChange={(value) => change((now) => ({ marks: { ...now.marks, shape: value } }))} />
+          <Choices label="Badge" value={marks.shape} options={markShapes} onChange={(value) => change((now) => ({ marks: { ...now.marks, shape: value } }))} />
           {marks.sites.map((site) => {
             const sheet = sheets.find((entry) => entry.site.id === site.id)?.sheet;
             const title = siteNames[site.id];
@@ -215,10 +219,11 @@ function TestSites() {
                         <path d={markPaths[marks.shape]} fill={site.color} />
                       </svg>
                     )}
-                    <input className="field letters" value={site.letter} maxLength={3} aria-label={say("Letters on the {site} mark", { site: say(title) })} autoComplete="off" spellCheck={false} data-user-content="" onChange={(event) => set(site.id, { letter: event.currentTarget.value }, `letter-${site.id}`)} />
-                    <input type="color" value={site.color} aria-label={say("Colour of the {site} mark", { site: say(title) })} onChange={(event) => set(site.id, { color: event.currentTarget.value }, `mark-${site.id}`)} />
+                    <input className="field letters" value={site.letter} aria-label={say("Letters on the {site} badge", { site: say(title) })} autoComplete="off" spellCheck={false} data-user-content="" onChange={(event) => set(site.id, { letter: graphemes(event.currentTarget.value).slice(0, 3).join("") }, `letter-${site.id}`)} />
+                    <input type="color" value={site.color} aria-label={say("Colour of the {site} badge", { site: say(title) })} onChange={(event) => set(site.id, { color: event.currentTarget.value }, `mark-${site.id}`)} />
                   </div>
                 ) : null}
+                {site.on && font && !fontCovers(font, site.letter) ? <p className="hint">The badge can only show Latin letters, digits and common signs.</p> : null}
               </div>
             );
           })}

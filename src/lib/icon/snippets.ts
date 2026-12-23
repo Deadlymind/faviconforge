@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import type { SiteMark, WebAppSettings } from "./types";
+import type { SiteMark, WebAppSettings, Work } from "./types";
 
 export const FILES = {
   ico: "favicon.ico",
@@ -24,9 +24,18 @@ export const fileGroups: readonly FileGroup[] = ["Browser tab", "Phone home scre
 export function normalizeBasePath(value: string): string {
   let path = value.trim().replaceAll("\\", "/");
   if (!path) return "/";
-  if (!/^(https?:)?\/\//i.test(path) && !path.startsWith("/") && !path.startsWith(".")) path = `/${path}`;
+  if (!isAbroad(path) && !path.startsWith("/") && !path.startsWith(".")) path = `/${path}`;
   if (!path.endsWith("/")) path += "/";
   return path;
+}
+
+/** Whether the icons lie on another site, one for files only. */
+export const isAbroad = (base: string): boolean => /^(https?:)?\/\//i.test(base);
+
+/** "" → "/", "shop/" → "/shop/", "?from=home" → "/?from=home": the manifest would take it for a part of its own address. */
+export function normalizeStart(value: string): string {
+  const path = value.trim().replaceAll("\\", "/");
+  return /^(https?:|[/.])/i.test(path) ? path : `/${path}`;
 }
 
 function escAttr(value: string) {
@@ -52,7 +61,14 @@ function manifestIcons(base: string): ManifestIcon[] {
 /** The name of the site. Until somebody types one it is "My Site", in the language of the page. */
 export const siteName = (app: WebAppSettings): string => app.name.trim() || t("My Site");
 
-export function buildManifest(app: WebAppSettings): string {
+/** What the tags and the manifest are made of. */
+export type SiteSource = Pick<Work, "app" | "design">;
+
+/** The colour of the browser toolbar. Until somebody chooses one it is that of the icon, so that both belong together. */
+export const themeOf = ({ app, design }: SiteSource): string => app.themeColor || (design.bgMode === "transparent" ? "#ffffff" : design.bgColor);
+
+export function buildManifest(work: SiteSource): string {
+  const { app } = work;
   const base = normalizeBasePath(app.basePath);
   const name = siteName(app);
   // The manifest sits next to the icons and its paths resolve against its own address: with a relative
@@ -62,17 +78,17 @@ export function buildManifest(app: WebAppSettings): string {
     name,
     short_name: app.shortName.trim() || name,
     icons: manifestIcons(iconBase),
-    theme_color: app.themeColor,
+    theme_color: themeOf(work),
     background_color: app.backgroundColor,
     display: app.display,
-    start_url: "/",
+    start_url: normalizeStart(app.startUrl),
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
 /** Tags for the <head> of a plain HTML page. */
-export function buildHtmlSnippet(app: WebAppSettings, hasSvg: boolean): string {
-  const base = normalizeBasePath(app.basePath);
+export function buildHtmlSnippet(work: SiteSource, hasSvg: boolean): string {
+  const base = normalizeBasePath(work.app.basePath);
   // Only one size for the ICO when there is an SVG. Told of all three, Chrome goes on from favicon.svg and
   // loads the ICO as well, as if that one fitted better. It has no dark colours.
   const lines = [`<link rel="icon" href="${escAttr(base)}${FILES.ico}" sizes="${hasSvg ? "32x32" : "16x16 32x32 48x48"}">`];
@@ -81,8 +97,9 @@ export function buildHtmlSnippet(app: WebAppSettings, hasSvg: boolean): string {
     `<link rel="icon" href="${escAttr(base)}${FILES.png32}" type="image/png" sizes="32x32">`,
     `<link rel="icon" href="${escAttr(base)}${FILES.png16}" type="image/png" sizes="16x16">`,
     `<link rel="apple-touch-icon" href="${escAttr(base)}${FILES.apple}">`,
-    `<link rel="manifest" href="${escAttr(base)}${FILES.manifest}">`,
-    `<meta name="theme-color" content="${escAttr(app.themeColor)}">`,
+    // Only a manifest of the site itself may say where the site starts.
+    `<link rel="manifest" href="${isAbroad(base) ? "/" : escAttr(base)}${FILES.manifest}">`,
+    `<meta name="theme-color" content="${escAttr(themeOf(work))}">`,
   );
   return lines.join("\n");
 }
@@ -94,16 +111,18 @@ export function buildInlineSnippet(file: { mime: string; bytes: Uint8Array }): s
   return `<link rel="icon" href="data:${file.mime};base64,${btoa(binary)}">`;
 }
 
-/** Shows the marked icons on test sites, for plain HTML pages. */
+/** Shows the icons with a badge on test sites, for plain HTML pages. It leaves no name behind that a script of the site may have as well. */
 export function buildSitesSnippet(sites: readonly SiteMark["id"][]): string {
   const tests: Record<SiteMark["id"], string> = { staging: `/^(staging|test|dev)\\./.test(location.hostname)`, local: `/^(localhost|127\\.|\\[::1\\])/.test(location.hostname)` };
   const choice = sites.map((id) => `${tests[id]} ? "${id}/" : `).join("");
   return `<script>
-  // ${t("Test sites get the icons with the mark. Change the names to yours.")}
-  const folder = ${choice}"";
-  if (folder) {
-    for (const link of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
-      link.href = link.href.replace(/[^/]+$/, (file) => folder + file);
+  // ${t("Test sites get the icons with the badge. Change the names to yours.")}
+  {
+    const folder = ${choice}"";
+    if (folder) {
+      for (const link of document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')) {
+        link.href = link.href.replace(/[^/]+$/, (file) => folder + file);
+      }
     }
   }
 </script>`;
@@ -145,7 +164,8 @@ function jsString(value: string) {
 }
 
 /** app/manifest.ts for a Next.js project. Icons are served from public/, so paths start at "/". */
-export function buildNextManifest(app: WebAppSettings): string {
+export function buildNextManifest(work: SiteSource): string {
+  const { app } = work;
   const icons = manifestIcons("/")
     .map((i) => `      { src: ${jsString(i.src)}, sizes: ${jsString(i.sizes)}, type: ${jsString(i.type)}, purpose: ${jsString(i.purpose)} },`)
     .join("\n");
@@ -157,10 +177,10 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: ${jsString(name)},
     short_name: ${jsString(shortName)},
-    start_url: "/",
+    start_url: ${jsString(normalizeStart(app.startUrl))},
     display: ${jsString(app.display)},
     background_color: ${jsString(app.backgroundColor)},
-    theme_color: ${jsString(app.themeColor)},
+    theme_color: ${jsString(themeOf(work))},
     icons: [
 ${icons}
     ],
@@ -170,7 +190,7 @@ ${icons}
 }
 
 /** What to show in the "Next.js" tab: file placement plus the two code files. */
-export function buildNextSnippet(app: WebAppSettings, hasSvg: boolean): string {
+export function buildNextSnippet(work: SiteSource, hasSvg: boolean): string {
   const map = nextFileMap(hasSvg);
   const width = Math.max(...map.map((m) => m.to.length), "app/manifest.ts".length);
   const tree = [
@@ -182,12 +202,12 @@ export function buildNextSnippet(app: WebAppSettings, hasSvg: boolean): string {
 ${tree}
 
 // app/manifest.ts
-${buildNextManifest(app)}
+${buildNextManifest(work)}
 // app/layout.tsx (${t("add next to your metadata export")})
 import type { Viewport } from "next";
 
 export const viewport: Viewport = {
-  themeColor: ${jsString(app.themeColor)},
+  themeColor: ${jsString(themeOf(work))},
 };
 `;
 }

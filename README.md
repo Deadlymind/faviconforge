@@ -13,16 +13,20 @@ Make a favicon that stays sharp at 16 pixels, and take home every icon file a we
 - **Sharp without painting.** At 16 and 32 px the mark is moved by less than a pixel, so that its edges fall on the grid.
 - **A 16 px check that measures.** Size of the mark, sharp pixels and contrast, with a button for every fix and the simplified icon beside the original.
 - **A dark version.** `favicon.svg` changes its colours in dark browser themes.
-- **Marks for test sites.** Extra sets for staging and for localhost, and a small script that picks them by the address of the page.
+- **Badges for test sites.** Extra sets for staging and for localhost, and a small script that picks them by the address of the page.
 - **Previews where it counts.** Light and dark browser windows, a search result, an iPhone and an Android launcher with its safe zone.
 - **An inspector.** Drop an old `favicon.ico`, single pictures or a whole ZIP: it shows every size inside, names what is missing or wrong, and makes a new set from it.
 - **Undo for everything**, and the design is still there after a reload. The ZIP holds the design too: drop it on the page and go on.
 
 The package has `favicon.ico` (16, 32 and 48 px), PNGs, `favicon.svg`, `apple-touch-icon.png`, icons for installed apps with maskable versions, `site.webmanifest` and `head.html`. A second layout fits the `app/` directory of Next.js.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/faviconforge/tree/main) holds the classic one. An icon that was made in the classic design opens here too, and stays there as it is.
+
 ## Privacy
 
-There is no server. Pictures are read, drawn and packed in the browser, and the design is kept in the browser's own storage until you delete it on the privacy page. The picture in the ZIP is drawn again, so it does not tell where a photo was taken. There is no account and no tracking.
+There is no server that sees your work. Pictures are read, drawn and packed in the browser, and the design is kept in the browser's own storage until you delete it on the privacy page. The picture in the ZIP is drawn again, so it does not tell where a photo was taken. There is no account and no tracking. The one cookie there is remembers which design you chose.
 
 ## How it is built
 
@@ -52,4 +56,4 @@ npm run e2e      # browser tests of the built site, after npx playwright install
 
 `npm run build` writes a static site to `out/`. Set `NEXT_PUBLIC_SITE_URL` to its address when you build it for another host.
 
-A design can be part of a link: `/generator/?text=K&bg=0a6c80&ink=ffd23f`, with `emoji` instead of `text`, and `bg2` for a gradient.
+A design can be part of a link: `/generator/?look=new&text=K&bg=0a6c80&ink=ffd23f`, with `emoji` instead of `text`, and `bg2` for a gradient. Both designs read such links, and `look=new` opens the new one.

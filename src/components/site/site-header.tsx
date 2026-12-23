@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/app/language";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { LoadoutButton } from "@/kit";
 import { useWorn } from "@/lib/live";
 import { pages } from "@/lib/site";
@@ -14,7 +15,7 @@ import { ThemeButton } from "./theme-button";
 function TabIcon() {
   const worn = useWorn();
   // eslint-disable-next-line @next/next/no-img-element -- a few hundred bytes that are their own best size
-  return <img className="brand-icon crisp" src={worn ?? "/icon.svg"} alt="" width={24} height={24} data-worn={worn ? "" : undefined} />;
+  return <img className="brand-icon crisp" src={worn ?? "/kit/icons/faviconforge.svg"} alt="" width={24} height={24} data-worn={worn ? "" : undefined} />;
 }
 
 /** The strip of tabs at the top of every page. On a phone the pages fold into a menu. */
@@ -35,6 +36,7 @@ export function SiteHeader() {
         ))}
       </nav>
       <div className="site-tools">
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         <Flyout className="icon-button pages-button" label="Menu" title="Menu" button={<Menu size={22} aria-hidden="true" />}>
@@ -46,6 +48,7 @@ export function SiteHeader() {
               </Link>
             ))}
           </nav>
+          <DesignSwitch here="new" row className="choice" />
         </Flyout>
         <LoadoutButton />
       </div>

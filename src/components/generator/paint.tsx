@@ -7,7 +7,7 @@ import { plural, t } from "@/i18n";
 import { toast, useCommands } from "@/kit";
 import type { Art } from "@/lib/art";
 import { useSay, useTouch } from "@/lib/hooks";
-import { area, coloursOf, countTouched, cssColour, mirrored, packedHex, paint, pixelAt, type Touch, untouched } from "@/lib/icon/pixels";
+import { area, coloursOf, countTouched, cssColour, mirrored, packedHex, paint, pixelAt, type Touch, touchOf, untouched } from "@/lib/icon/pixels";
 import { markFromPixels } from "@/lib/icon/take-over";
 import { type Tool, useDesk } from "./desk-context";
 
@@ -27,10 +27,13 @@ export function Paint({ size }: { size: 16 | 32 }) {
   const say = useSay();
   const touch = useTouch();
   const begun = useRef(false);
+  /** What the stroke began with. The dropper hands over to the pencil while the button is still down. */
+  const held = useRef<Tool>("pencil");
   /** The picture that was made of these pixels last. */
   const [made, setMade] = useState("");
 
   const data = drawing?.sheet.data("tab", size) ?? null;
+  const dyes = drawing?.sheet.dyes(size);
   const touches = work.touches[size];
   const painted = countTouched(touches);
   const ink = brush.ink ?? packedHex(work.design.textColor);
@@ -44,7 +47,7 @@ export function Paint({ size }: { size: 16 | 32 }) {
   const dip = (colour: number) => setBrush({ ink: colour, tool: tool === "bucket" ? "bucket" : "pencil" });
   const flipMirror = (axis: "x" | "y") => setBrush({ mirror: { ...mirror, [axis]: !mirror[axis] } });
 
-  const put = (cells: readonly number[], value: Touch) => {
+  const put = (cells: readonly number[], value: Touch | ((cell: number) => Touch)) => {
     if (paint(touches, size, cells, value) === touches) return;
     // The whole stroke is one step for Undo.
     const step = begun.current ? amend : set;
@@ -52,18 +55,25 @@ export function Paint({ size }: { size: 16 | 32 }) {
     step((now) => ({ ...now, touches: { ...now.touches, [size]: paint(now.touches[size], size, cells, value) } }));
   };
   const stroke = ({ cells, start, first }: Stroke) => {
-    if (!data) return;
-    if (start) begun.current = false;
-    if (tool === "dropper") {
-      const colour = pixelAt(data, start ? first : cells[0]);
-      if (start && colour & 255) dip(colour);
+    if (!data || !dyes) return;
+    if (start) {
+      begun.current = false;
+      held.current = tool;
+    }
+    const dye = (colour: number) => (cell: number) => touchOf(colour, cell, dyes);
+    if (held.current === "dropper") {
+      if (!start) return;
+      const colour = pixelAt(data, first);
+      // There is no colour to take from a see-through pixel. What makes such pixels is the eraser.
+      if (colour & 255) dip(colour);
+      else take("eraser");
       return;
     }
-    if (tool === "bucket") {
-      if (start) put(mirrored(area(data, size, first), size, mirror), ink);
+    if (held.current === "bucket") {
+      if (start) put(mirrored(area(data, size, first), size, mirror), dye(ink));
       return;
     }
-    put(mirrored(cells, size, mirror), tool === "pencil" ? ink : tool === "eraser" ? 0 : null);
+    put(mirrored(cells, size, mirror), held.current === "restore" ? null : dye(held.current === "eraser" ? 0 : ink));
   };
 
   const clear = () => set((now) => ({ ...now, touches: { ...now.touches, [size]: untouched } }));
@@ -131,7 +141,7 @@ export function Paint({ size }: { size: 16 | 32 }) {
       </div>
       <div className="paint-foot">
         <p>
-          {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : tool === "pencil" && touch ? "Tap or drag to paint pixels." : active?.does}
+          {painted ? <span translate="no">{plural(painted, "{count} pixel painted by you", "{count} pixels painted by you")}</span> : tool === "pencil" && touch ? (size === 32 ? "Tap or drag to paint pixels. Two fingers zoom in." : "Tap or drag to paint pixels.") : active?.does}
         </p>
         {painted ? (
           <button type="button" className="btn small" onClick={clear}>

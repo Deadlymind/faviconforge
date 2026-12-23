@@ -56,6 +56,8 @@ export interface GivenFile {
 }
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+/** The name of the file an address leads to. */
+const fileOf = (link: string): string => nameOf(link.split(/[?#]/)[0]);
 const ascii = (bytes: Uint8Array, from: number, to: number): string => String.fromCharCode(...bytes.subarray(from, to));
 
 /** Whether a PNG is there to its last part. Browsers draw the first half of a torn one and say nothing. */
@@ -88,6 +90,8 @@ function svgSize(text: string): { width: number; height: number } {
 /** What the browser saw when it drew a picture. */
 export type Seen = { width: number; height: number } | "nothing";
 
+/** What the endings promise. */
+const endings: Record<string, PictureKind> = { ico: "ico", png: "png", svg: "svg", jpg: "jpeg", jpeg: "jpeg", gif: "gif", webp: "webp", avif: "avif", bmp: "bmp" };
 const types: Record<Exclude<PictureKind, "ico">, string> = { png: "image/png", svg: "image/svg+xml", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp" };
 
 /** What kind of picture this is, by its first bytes. */
@@ -132,9 +136,11 @@ function picturesIn(file: GivenFile): Found[] {
   return [{ id: name, file: name, kind, width: size.width, height: size.height, ...(head ? { bits: head.bits, ...(head.colours ? { colours: head.colours } : {}) } : {}), ...(kind === "png" && !isWhole(bytes) ? { broken: true } : {}), bytes: bytes.length, blob: new Blob([bytes], { type: types[kind] }) }];
 }
 
-interface ManifestIcon {
+interface IconLink {
   src: string;
   sizes: string;
+}
+interface ManifestIcon extends IconLink {
   purpose: string;
 }
 
@@ -149,10 +155,18 @@ export function readManifest(text: string): ManifestIcon[] | null {
   }
 }
 
-/** Addresses of icons in the tags of a page. */
-export const readTags = (html: string): string[] => [...html.matchAll(/<link\b[^>]*\brel\s*=\s*["'][^"']*icon[^"']*["'][^>]*>/gi)].flatMap(([tag]) => /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? []);
+/** What an attribute says, in quotes of either kind or without any. */
+const attribute = (tag: string, name: string): string => {
+  const [, ...ways] = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(tag) ?? [];
+  return ways.find((way) => way !== undefined) ?? "";
+};
+/** The icons in the tags of a page. */
+export const readTags = (html: string): IconLink[] =>
+  [...html.matchAll(/<link\s[^>]*>/gi)].filter(([tag]) => /icon/i.test(attribute(tag, "rel"))).flatMap(([tag]) => (attribute(tag, "href") ? { src: attribute(tag, "href"), sizes: attribute(tag, "sizes") } : []));
 
 const square = ({ width, height }: Found, side: number) => width === side && height === side;
+/** Icon files hold the same size more than once, with more and with fewer colours. Browsers take the best one. */
+const quality = ({ kind, bits = 32 }: Found): number => (kind === "ico" ? bits : 32);
 
 /** `seen` has what became of the pictures when they were drawn, by their ids. Heads of files promise more than there is. */
 export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, Seen> = new Map()): Report {
@@ -161,6 +175,7 @@ export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, S
   const others: string[] = [];
   const named = new Set(files.map(({ name }) => nameOf(name)));
   const listed: { icon: ManifestIcon; from: string }[] = [];
+  const linked: { link: IconLink; from: string }[] = [];
 
   for (const file of files) {
     let found: Found[];
@@ -178,11 +193,13 @@ export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, S
     if (found.length) {
       const name = nameOf(file.name);
       const kind = pictureKind(file);
-      if (/\.ico$/i.test(name) && kind !== "ico") problems.push({ id: `renamed ${file.name}`, title: "{file} is really a {kind} file", detail: "Somebody changed only the ending. Most browsers cope, but Windows and older programs show nothing.", values: { file: name, kind: String(kind).toUpperCase() } });
+      const promised = endings[/\.([a-z]+)$/i.exec(name)?.[1].toLowerCase() ?? ""];
+      if (promised && kind !== promised) problems.push({ id: `renamed ${file.name}`, title: "{file} has the wrong ending", detail: "Inside it is {kind}. Somebody changed only the name. Most browsers cope, but Windows and older programs show nothing.", values: { file: name, kind: String(kind).toUpperCase() } });
       if (kind === "ico" && file.bytes.length > 120_000) problems.push({ id: `heavy ${file.name}`, title: "{file} is heavy", detail: "It weighs {size} KB, and many browsers load it on the first visit. The large pictures do not belong in it.", values: { file: name, size: Math.round(file.bytes.length / 1000) } });
-      const wanted = /(\d{2,4})x(\d{2,4})/.exec(name);
+      // "60x60@2x" is a picture of 120 pixels, for screens with two of them where others have one.
+      const [, across, down, times = "1"] = /(\d{2,4})x(\d{2,4})(?:@(\d)x)?/.exec(name) ?? [];
       const [first] = found;
-      if (wanted && kind !== "ico" && !first.broken && first.width && (Number(wanted[1]) !== first.width || Number(wanted[2]) !== first.height)) problems.push({ id: `size ${file.name}`, title: "{file} has another size than its name", detail: "The picture is {width} × {height} px.", values: { file: name, width: first.width, height: first.height } });
+      if (across && kind !== "ico" && !first.broken && first.width && (Number(across) * Number(times) !== first.width || Number(down) * Number(times) !== first.height)) problems.push({ id: `size ${file.name}`, title: "{file} has another size than its name", detail: "The picture is {width} × {height} px.", values: { file: name, width: first.width, height: first.height } });
       continue;
     }
     const text = /\.(webmanifest|json|html?|txt)$/i.test(file.name) ? new TextDecoder().decode(file.bytes) : "";
@@ -191,18 +208,19 @@ export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, S
       if (!icons) problems.push({ id: "manifest", title: "{file} is not valid", detail: "It cannot be read as JSON, so browsers ignore all of it.", values: { file: nameOf(file.name) } });
       else listed.push(...icons.map((icon) => ({ icon, from: file.name })));
     }
-    const links = [...listed.filter(({ from }) => from === file.name).map(({ icon }) => icon.src), ...(/\.html?$/i.test(file.name) ? readTags(text) : [])];
+    const links = [...listed.filter(({ from }) => from === file.name).map(({ icon }) => icon), ...(/\.html?$/i.test(file.name) ? readTags(text) : [])];
+    linked.push(...links.map((link) => ({ link, from: file.name })));
     // An icon with a full address may lie anywhere, and one inside the page needs no file.
-    const absent = links.filter((link) => !/^([a-z]+:|\/\/)/i.test(link)).map((link) => nameOf(link.split(/[?#]/)[0])).filter((name) => name && !named.has(name));
+    const absent = links.filter(({ src }) => !/^([a-z]+:|\/\/)/i.test(src)).map(({ src }) => fileOf(src)).filter((name) => name && !named.has(name));
     if (absent.length) problems.push({ id: `absent ${file.name}`, title: "{file} names files that are not here", detail: "Not found: {names}", values: { file: nameOf(file.name), names: [...new Set(absent)].join(", ") } });
     others.push(file.name);
   }
 
   // Of two that fit, the one closer to the root of the site counts: folders hold spare copies and sets for test sites.
   const depth = ({ file }: Found) => file.split("/").length;
-  const good = pictures.filter((picture) => !picture.broken).sort((a, b) => depth(a) - depth(b));
+  const good = pictures.filter((picture) => !picture.broken).sort((a, b) => depth(a) - depth(b) || quality(b) - quality(a));
   // Launchers cut a maskable icon into a shape. Its wide margin makes it a poor stand-in for the plain one.
-  const purposeOf = ({ file }: Found) => listed.filter(({ icon }) => nameOf(icon.src.split(/[?#]/)[0]) === nameOf(file)).map(({ icon }) => icon.purpose).join(" ");
+  const purposeOf = ({ file }: Found) => listed.filter(({ icon }) => fileOf(icon.src) === nameOf(file)).map(({ icon }) => icon.purpose).join(" ");
   const forLaunchers = (picture: Found) => /maskable/i.test(nameOf(picture.file)) || /\bmaskable\b/.test(purposeOf(picture));
   const plain = good.filter((picture) => picture.kind !== "svg" && (!forLaunchers(picture) || /\bany\b/.test(purposeOf(picture))));
   const inTab = (side: number) => plain.find((picture) => square(picture, side)) ?? null;
@@ -224,12 +242,25 @@ export function inspect(files: readonly GivenFile[], seen: ReadonlyMap<string, S
     else if (picture.width !== picture.height) problems.push({ id: `square ${picture.id}`, title: "A picture in {file} is not square", detail: "It is {width} × {height} px. Browsers squeeze it or leave a gap.", values });
     if (picture.said && !picture.broken) problems.push({ id: `said ${picture.id}`, title: "{file} gives a wrong size", detail: "Its table of contents says {a} × {b} px, the picture is {width} × {height} px. Browsers may pick the wrong one.", values: { ...values, a: picture.said.width, b: picture.said.height } });
   }
-  const poor = pictures.filter(({ kind, bits, broken }) => kind === "ico" && !broken && bits !== undefined && bits <= 8);
-  if (poor.length) {
-    const colours = Math.max(...poor.map(({ bits }) => 2 ** (bits ?? 1)));
-    problems.push({ id: "colours", title: "The pictures have at most {colours} colours", detail: "Edges are hard steps, because this format has no half-transparent pixels.", values: { colours } });
+  // The same picture is often listed twice, once for launchers.
+  const promises = new Map(linked.map(({ link, from }) => [`promised ${from} ${link.src} ${link.sizes}`, { link, from }]));
+  for (const [id, { link, from }] of promises) {
+    const name = fileOf(link.src);
+    // Several folders can hold a file of this name. One of them is meant.
+    const meant = good.filter((picture) => nameOf(picture.file) === name && picture.kind !== "svg" && picture.width);
+    const wrong = [...new Set(link.sizes.toLowerCase().split(/\s+/))].filter((size) => /^\d+x\d+$/.test(size) && !meant.some(({ width, height }) => size === `${width}x${height}`));
+    if (!meant.length || !wrong.length) continue;
+    const { width, height } = meant.reduce((best, picture) => (picture.width > best.width ? picture : best));
+    problems.push({ id, title: "{file} gives a wrong size", detail: "It says {sizes} for {name}, and the picture is {width} × {height} px. Browsers may pick the wrong one.", values: { file: nameOf(from), name, sizes: wrong.join(", "), width, height } });
   }
-  return { pictures: pictures.sort((a, b) => a.width - b.width || a.file.localeCompare(b.file)), needs, problems, others };
+  const better = (one: Found) => good.some((other) => other.file === one.file && other.width === one.width && other.height === one.height && quality(other) > quality(one));
+  const poor = pictures.filter((picture) => !picture.broken && quality(picture) <= 8 && !better(picture));
+  if (poor.length) {
+    const colours = Math.max(...poor.map((picture) => 2 ** quality(picture)));
+    const all = good.every((picture) => quality(picture) <= 8);
+    problems.push({ id: "colours", title: all ? "The pictures have at most {colours} colours" : "Some of the pictures have at most {colours} colours", detail: "Edges are hard steps, because this format has no half-transparent pixels.", values: { colours } });
+  }
+  return { pictures: pictures.sort((a, b) => a.width - b.width || quality(a) - quality(b) || a.file.localeCompare(b.file)), needs, problems, others };
 }
 
 /** The picture that shows the icon best at first sight: the largest one that is not made for launchers. */
@@ -238,5 +269,13 @@ export const front = ({ pictures }: Pick<Report, "pictures">): Found | null => {
   return good.findLast(({ file, kind }) => kind !== "svg" && !/maskable/i.test(nameOf(file))) ?? good.at(-1) ?? pictures[0] ?? null;
 };
 
-/** The picture to start from when the missing sizes are made: a vector if there is one, else the largest. */
-export const bestSource = (pictures: readonly Found[]): Found | null => pictures.filter(({ broken }) => !broken).reduce<Found | null>((best, picture) => (!best || (picture.kind === "svg" && best.kind !== "svg") || (best.kind !== "svg" && picture.width * picture.height > best.width * best.height) ? picture : best), null);
+/** The picture to start from when the missing sizes are made: a vector if there is one, else the largest, with as many colours as it can have. */
+export function bestSource(pictures: readonly Found[]): Found | null {
+  const rank = (picture: Found): number[] => [picture.kind === "svg" ? 1 : 0, picture.width * picture.height, quality(picture)];
+  const beats = (a: Found, b: Found): boolean => {
+    const [mine, theirs] = [rank(a), rank(b)];
+    const at = mine.findIndex((value, index) => value !== theirs[index]);
+    return at >= 0 && mine[at] > theirs[at];
+  };
+  return pictures.filter(({ broken }) => !broken).reduce<Found | null>((best, picture) => (!best || beats(picture, best) ? picture : best), null);
+}

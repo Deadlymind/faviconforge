@@ -138,11 +138,14 @@ export interface WebAppSettings {
   /** Empty means "My Site", in the language of the visitor. */
   name: string;
   shortName: string;
+  /** Colour of the browser toolbar. Empty means the background of the icon, whatever that is. */
   themeColor: string;
   backgroundColor: string;
   display: "standalone" | "minimal-ui" | "browser" | "fullscreen";
   /** Public path the icon files are served from, e.g. "/" or "/assets/icons/". */
   basePath: string;
+  /** The page an installed site opens. */
+  startUrl: string;
   includeSvg: boolean;
 }
 
@@ -196,10 +199,11 @@ export const defaultWebApp: WebAppSettings = {
   name: "",
   // Empty means "same as the site name": a typed site name then reaches short_name and the preview labels.
   shortName: "",
-  themeColor: "#e8481c",
+  themeColor: "",
   backgroundColor: "#ffffff",
   display: "standalone",
   basePath: "/",
+  startUrl: "/",
   includeSvg: true,
 };
 

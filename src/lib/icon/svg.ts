@@ -104,7 +104,7 @@ export function buildSvg(sheet: Sheet, dark: Sheet | null): string | null {
   for (const size of [16, 32] as const) {
     const media = size === 16 ? `(max-width:${upTo[16]}px)` : `(min-width:${upTo[16] + 0.01}px) and (max-width:${upTo[32]}px)`;
     if (countTouched(touches[size])) {
-      // Painted pixels have fixed colours, so a dark theme needs a face of its own.
+      // Painted pixels are written down as colours, so a dark theme needs a face of its own.
       paintings.push(pixelFace(sheet, size, `ff-p${size}`, inked));
       rule(media, `.ff-v{display:none}.ff-p${size}{display:inline}`);
       if (dark) {

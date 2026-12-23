@@ -9,7 +9,7 @@ import { useSay } from "@/lib/hooks";
 import { kindOf, pictureTypes } from "@/lib/icon/assets";
 import { bringPicture } from "@/lib/icon/bring";
 import { designIn } from "@/lib/icon/open";
-import { countTouched, packedHex, paint, pixelAt, unpacked, untouched } from "@/lib/icon/pixels";
+import { countTouched, type Dyes, groundTouch, paint, pixelAt, touchOf, unpacked, untouched } from "@/lib/icon/pixels";
 import { type Preset, withPreset } from "@/lib/icon/presets";
 import { siteName } from "@/lib/icon/snippets";
 import type { IconDesign, Work } from "@/lib/icon/types";
@@ -24,21 +24,17 @@ import { OldFile } from "./old-file";
 import { Places } from "./places";
 import { Tree } from "./tree";
 
-/** The two colours a pixel flips between: the mark, and what is behind it. */
-function pair({ bgMode, bgColor, textColor }: IconDesign): { ink: number; ground: number } {
-  return { ink: packedHex(textColor), ground: bgMode === "transparent" ? 0 : packedHex(bgColor) };
-}
-
-/** Whether this pixel looks like the mark rather than the background. */
-function isInk(pixel: number, { ink, ground }: { ink: number; ground: number }): boolean {
-  const [r, g, b, a] = unpacked(pixel);
+/** Whether a pixel looks like the mark rather than the background behind it. */
+function isInk(data: ArrayLike<number>, cell: number, { ink, ground }: Dyes): boolean {
+  const [r, g, b, a] = unpacked(pixelAt(data, cell));
   if (a < 128) return false;
-  if (!ground) return true;
+  const behind = pixelAt(ground, cell);
+  if (!(behind & 255)) return true;
   const far = (to: number): number => {
     const [r2, g2, b2] = unpacked(to);
     return Math.hypot(r - r2, g - g2, b - b2);
   };
-  return far(ink) < far(ground);
+  return far(ink) < far(behind);
 }
 
 export function Home() {
@@ -86,16 +82,16 @@ export function Home() {
       return design === now.design ? now : { ...now, design };
     });
 
-  // A stroke flips its first pixel, and gives all others the same colour.
-  const pen = useRef<number | null>(null);
+  // A stroke flips its first pixel, and does the same to all others: mark or background.
+  const erases = useRef(false);
   const stroke = ({ cells, start, first }: Stroke) => {
     if (!drawing) return;
-    const data = drawing.sheet.data("tab", 16);
-    const colours = pair(work.design);
-    if (start || pen.current === null) pen.current = isInk(pixelAt(data, start ? first : cells[0]), colours) ? colours.ground : colours.ink;
-    const colour = pen.current;
+    const { sheet } = drawing;
+    const dyes = sheet.dyes(16);
+    if (start) erases.current = isInk(sheet.data("tab", 16), first, dyes);
+    const value = erases.current ? groundTouch : (cell: number) => touchOf(dyes.ink, cell, dyes);
     // The whole stroke is one step for Undo.
-    (start ? set : amend)((now) => ({ ...now, touches: { ...now.touches, 16: paint(now.touches[16], 16, cells, colour) } }));
+    (start ? set : amend)((now) => ({ ...now, touches: { ...now.touches, 16: paint(now.touches[16], 16, cells, value) } }));
   };
 
   /** The button at the old icon asks for a file to be taken apart, the one at the top for a picture. */

@@ -13,7 +13,7 @@ import { firstFiles } from "./first";
 /** No page is made of more squares than this. Pictures as large as that do not belong on a website anyway. */
 const mostSquares = 1200;
 
-/** The package as a list of files. One square stands for one kilobyte. */
+/** The package as a list of files. One square stands for about one kilobyte. */
 export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null }) {
   const box = useRef<HTMLElement>(null);
   const seen = useSeen(box);
@@ -24,7 +24,7 @@ export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null })
       <div className="tree-words">
         <h2 id="tree-title">The whole package, and nothing you have to guess</h2>
         <p>Every file is made for one place and drawn at its own size. The tags for your page, a manifest for phones and your design are in there too: drop the ZIP here to go on with it. For Next.js there is another ZIP, laid out for its folders.</p>
-        <p className="hint">One square is one kilobyte. The sizes are those of the icon above.</p>
+        <p className="hint">One square is about one kilobyte. The sizes are those of the icon above.</p>
         <div className="tree-buttons">
           <button type="button" className="btn" disabled={busy} onClick={() => void download("standard")}>
             Download ZIP
