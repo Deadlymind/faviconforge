@@ -205,3 +205,32 @@
     overflow-wrap: normal !important;
   }
 }
+
+/* The narrow typeface of the headlines has no Cyrillic letters. They stood in the browser's serif face. */
+html:is([lang="ru"], [lang="uk"]) .font-heading {
+  font-family: var(--font-big-shoulders), "Arial Narrow", "Roboto Condensed", sans-serif-condensed, Arial, sans-serif;
+  letter-spacing: 0;
+}
+html:is([lang="ru"], [lang="uk"]) h1.font-heading {
+  font-size: clamp(2.1rem, 5.2vw, 4.4rem);
+  line-height: 1;
+}
+html:is([lang="ru"], [lang="uk"]) h2.text-5xl {
+  font-size: clamp(2.1rem, 5vw, 2.9rem);
+  line-height: 1.02;
+}
+@media (max-width: 379px) {
+  html:not([lang="en"]) h2.text-5xl {
+    font-size: 2.8rem;
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"]) h2.text-5xl {
+    font-size: 2.45rem;
+  }
+}
+@media (max-width: 379px) {
+  html:is([lang="ru"], [lang="uk"]) h2.text-5xl {
+    font-size: 2.1rem;
+  }
+}
