@@ -1242,3 +1242,20 @@
     height: 64px !important;
   }
 }
+
+/* In other languages the five tabs need the whole line of a phone: each as wide as its word, the rest is shared. */
+@media (max-width: 480px) {
+  html:not([lang="en"]) .stage-tabs button {
+    flex: 1 1 auto;
+    min-width: min-content;
+    padding-inline: 4px;
+  }
+  html:not([lang="en"]) .stage-tabs [aria-selected="true"]::after {
+    inset-inline: 4px;
+  }
+}
+@media (max-width: 350px) {
+  html:not([lang="en"]) .stage-tabs button {
+    font-size: 14px;
+  }
+}
