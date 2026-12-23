@@ -254,3 +254,11 @@ html:not([lang="en"]) li > .flex-wrap > button[data-slot="button"] {
   padding-block: 4px;
   line-height: 1.2;
 }
+
+/* The long words for "privacy policy" stay whole in the headline of their page. */
+html:is([lang="de"], [lang="fr"]) .max-w-3xl > h1.font-heading {
+  font-size: clamp(1.6rem, 8.5vw, 3.75rem);
+}
+html:is([lang="ru"], [lang="uk"]) .max-w-3xl > h1.font-heading {
+  font-size: clamp(1.3rem, 6.7vw, 3.1rem);
+}
