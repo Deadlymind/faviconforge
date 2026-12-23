@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Stroke } from "@/components/board/board";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
@@ -140,7 +140,7 @@ export function Home() {
     { id: "picture", title: say("Use a picture"), group: say("File"), keys: "mod+o", run: () => pick(false) },
   ]);
 
-  const name = useMemo(() => siteName(work.app), [work.app]);
+  const name = siteName(work.app);
   return (
     <>
       {intake.field}
