@@ -889,6 +889,7 @@ test("a long name begins in sight wherever a browser or a phone shows it", async
       await page.locator(`#view-${view}`).click();
       await settle(page, 400);
       expect(await misplaced(page, name), `${view} at ${width} px`).toEqual([]);
+      expect(await page.locator(".window-address").evaluateAll((bars) => bars.filter((bar) => bar.scrollHeight > bar.clientHeight).length), "addresses on two lines").toBe(0);
       await page.screenshot({ path: `${pictures}/name-${width}-${view}.jpg`, ...shot });
     }
     await context.close();

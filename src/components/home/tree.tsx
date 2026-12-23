@@ -2,9 +2,8 @@
 import { FileCode2, FileImage, Folder } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
-import { FileSize } from "@/components/site/file-size";
 import { anchorOf, howToAdd } from "@/lib/faq";
-import { useSeen } from "@/lib/hooks";
+import { useSeen, useSize } from "@/lib/hooks";
 import type { Work } from "@/lib/icon/types";
 import { usePackage } from "@/lib/use-package";
 import type { Drawing } from "@/lib/use-sheet";
@@ -17,6 +16,7 @@ const mostSquares = 1200;
 export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null }) {
   const box = useRef<HTMLElement>(null);
   const seen = useSeen(box);
+  const written = useSize();
   const { pkg, busy, download } = usePackage(work, drawing, seen);
   const files = pkg ? pkg.files.filter(({ site }) => !site).map(({ name, purpose, mime, bytes }) => ({ name, purpose, picture: mime.startsWith("image/"), size: bytes.length })) : firstFiles;
   return (
@@ -47,7 +47,7 @@ export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null })
                 {name}
               </span>
               <span className="tree-size numbers" data-user-content="">
-                <FileSize bytes={size} />
+                {written(size)}
               </span>
               <span className="tree-use">{purpose}</span>
               <span className="tree-squares" aria-hidden="true">

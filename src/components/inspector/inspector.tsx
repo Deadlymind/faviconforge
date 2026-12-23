@@ -3,9 +3,9 @@ import { Check, Download, FolderOpen, TriangleAlert, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { plural, t } from "@/i18n";
-import { fileName, readableSize, save, toast, useCommands, useIntake } from "@/kit";
+import { fileName, save, toast, useCommands, useIntake } from "@/kit";
 import { sendWork, takeFiles } from "@/lib/handover";
-import { calm, useSay } from "@/lib/hooks";
+import { calm, useSay, useSize } from "@/lib/hooks";
 import { glance } from "@/lib/icon/bring";
 import { bestSource, type Found, front, inspect, type Report } from "@/lib/icon/inspect";
 import { canvasOf, designIn, lookInto, openFiles, pixelsOf } from "@/lib/icon/open";
@@ -84,6 +84,7 @@ function Shown({ found, shown }: { found: Found; shown: number }) {
 export function Inspector() {
   useLocale();
   const say = useSay();
+  const written = useSize();
   const router = useRouter();
   const [opened, setOpened] = useState<Opened>(first);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -190,7 +191,7 @@ export function Inspector() {
     [
       found.kind === "svg" ? say("SVG, vector") : say("{width} × {height} px", { width: found.width, height: found.height }),
       found.colours && found.colours <= 256 ? say("{count} colours", { count: found.colours }) : found.bits ? say("{bits} bits per pixel", { bits: found.bits }) : "",
-      readableSize(found.bytes),
+      written(found.bytes),
     ]
       .filter(Boolean)
       .join(", ");
@@ -214,7 +215,7 @@ export function Inspector() {
             <strong className="pixel" data-user-content="">
               {name}
             </strong>
-            <span>{sample ? say("A sample, built like an icon of 1999. Drop your own file anywhere on this page.") : pictures.length > 1 ? say("{count} pictures, {size}", { count: pictures.length, size: readableSize(opened.bytes) }) : readableSize(opened.bytes)}</span>
+            <span>{sample ? say("A sample, built like an icon of 1999. Drop your own file anywhere on this page.") : pictures.length > 1 ? say("{count} pictures, {size}", { count: pictures.length, size: written(opened.bytes) }) : written(opened.bytes)}</span>
           </p>
           {picture ? (
             <div className="cut-chosen">

@@ -2,10 +2,9 @@
 import { CircleCheck, Copy, Download, FileCode2, FileImage, Lightbulb, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { firstFiles } from "@/components/home/first";
-import { FileSize } from "@/components/site/file-size";
 import { t } from "@/i18n";
-import { copy, readableSize } from "@/kit";
-import { useSay } from "@/lib/hooks";
+import { copy } from "@/kit";
+import { useSay, useSize } from "@/lib/hooks";
 import type { PackageFile } from "@/lib/icon/package";
 import { buildHtmlSnippet, buildInlineSnippet, buildManifest, buildNextSitesSnippet, buildNextSnippet, buildSitesSnippet, fileGroups, FILES, siteName, themeOf } from "@/lib/icon/snippets";
 import { siteNames } from "@/lib/icon/marks";
@@ -21,6 +20,7 @@ const total = (files: readonly PackageFile[]): number => files.reduce((sum, { by
 function FileRow({ row }: { row: Row }) {
   const { built } = useDesk();
   const say = useSay();
+  const written = useSize();
   const { name, path, purpose, picture, size } = row;
   const Icon = picture ? FileImage : FileCode2;
   return (
@@ -30,7 +30,7 @@ function FileRow({ row }: { row: Row }) {
         {name}
       </span>
       <span className="file-size numbers" data-user-content="">
-        <FileSize bytes={size} />
+        {written(size)}
       </span>
       <button type="button" className="icon-button" aria-label={say("Download {name}", { name })} title={say("Download {name}", { name })} onClick={() => void built.downloadFile(path)}>
         <Download size={18} aria-hidden="true" />
@@ -81,6 +81,7 @@ export function FileChecks() {
 function Files() {
   const { built } = useDesk();
   const say = useSay();
+  const written = useSize();
   const { pkg, current, download, busy } = built;
   const files = pkg ? pkg.files.filter(({ site }) => !site).map((file) => ({ ...rowOf(file), group: file.group })) : firstFiles.map((file) => ({ ...file, path: file.name }));
   return (
@@ -105,7 +106,7 @@ function Files() {
             <summary>
               <h3>{siteNames[id]}</h3>
               <span className="numbers" translate="no">
-                {say("{count} files, {size}", { count: marked.length, size: readableSize(total(marked)) })}
+                {say("{count} files, {size}", { count: marked.length, size: written(total(marked)) })}
               </span>
             </summary>
             <ul>

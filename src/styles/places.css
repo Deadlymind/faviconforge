@@ -85,6 +85,7 @@
   background: var(--w-field);
   color: var(--w-ink);
   font-size: 14px;
+  white-space: nowrap;
   direction: ltr;
 }
 .window-address > svg {
