@@ -1047,6 +1047,13 @@
     font-size: 13px;
     line-height: 1.1;
   }
+  /* Each tab as wide as its word outside English: "Bestanden" is twice as long as "Files". */
+  html:not([lang="en"]) .phone-nav nav button {
+    flex: 1 1 auto;
+    min-width: min-content;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
   .phone-nav [aria-current] {
     color: var(--ink);
     background: var(--chrome-2);
