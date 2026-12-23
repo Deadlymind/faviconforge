@@ -1,5 +1,5 @@
 // The journeys of FaviconForge in a real browser.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
@@ -1096,6 +1096,28 @@ test("what the store of the browser has no time for is kept beside it, and the p
   await page.goto("/");
   await settle(page, 600);
   await expect(field).toHaveValue("F");
+});
+
+// On small tablets and in half a screen the header tore words apart in eleven languages: "Priva|cidad".
+test("the tabs in the header keep their words whole, in every language and window", async ({ page }) => {
+  test.setTimeout(150_000);
+  const faults: string[] = [];
+  for (const lang of ["en", ...readdirSync("public/locales").map((file) => file.replace(".json", ""))]) {
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.goto(`/faq/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+    await settle(page, 200);
+    for (const width of [1440, 1180, 1121, 1120, 1060, 1024, 1021, 1000, 960, 900, 861, 860, 768]) {
+      await page.setViewportSize({ width, height: 500 });
+      const found = await page.evaluate(() => {
+        const lines = [...document.querySelectorAll<HTMLElement>(".site-head .tab")].filter((tab) => tab.checkVisibility() && tab.getBoundingClientRect().height > 49).map((tab) => `"${tab.innerText.trim()}" needs a second line`);
+        const wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        return wide > 0 ? [...lines, `the page is ${wide} px too wide`] : lines;
+      });
+      for (const fault of found) faults.push(`${lang} ${width}: ${fault}`);
+    }
+  }
+  expect(faults).toEqual([]);
 });
 
 // Other languages need more room than English, and some phones are small.

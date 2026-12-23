@@ -84,7 +84,7 @@
 html:not(.dark) .theme-button svg:last-child {
   display: none;
 }
-@media (max-width: 1040px) {
+@media (max-width: 1120px) {
   .site-tabs .tab {
     padding-inline: 13px;
     gap: 9px;
@@ -96,6 +96,15 @@ html:not(.dark) .theme-button svg:last-child {
     display: none;
   }
   .pages-button {
+    display: inline-grid;
+  }
+}
+/* Outside English the names are longer: "Конфиденциальность" was torn apart in half a screen. */
+@media (max-width: 1020px) {
+  html:not([lang="en"]) :is(.site-tabs, .site-tools .ld-design) {
+    display: none;
+  }
+  html:not([lang="en"]) .pages-button {
     display: inline-grid;
   }
 }
