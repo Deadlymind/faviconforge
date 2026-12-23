@@ -5,8 +5,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { zipSync } from "fflate";
 import { decodeIco, encodeIco } from "../src/lib/icon/ico";
 import { oldIcon } from "../src/lib/icon/sample";
-import { boardColours, choose, drawLine, filesIn, hexAt, keep, note, open, photo, pictureFile, pictures, pixelsIn, pngSize, save, stretch, svgAt } from "./app";
-import { nameOf, overflow, settle, sizes } from "./site";
+import { boardColours, choose, drawLine, filesIn, hexAt, keep, misplaced, note, open, photo, pictureFile, pictures, pixelsIn, pngSize, save, stretch, svgAt } from "./app";
+import { nameOf, overflow, settle, sizes, watch } from "./site";
 
 const shot = { type: "jpeg", quality: 82 } as const;
 const read = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -382,6 +382,7 @@ test.describe("generator", () => {
     expect(Object.keys(zip).filter((name) => name.startsWith("staging/"))).toHaveLength(10);
     expect(Object.keys(zip).filter((name) => name.startsWith("local/"))).toHaveLength(10);
     expect(read(zip["head.html"])).toContain("location.hostname");
+    expect(read(zip["README.txt"])).toContain("The folders staging/ and local/ hold the same icons with a badge");
     const [plain, staging, local] = await Promise.all(["", "staging/", "local/"].map((folder) => pixelsIn(page, zip[`${folder}favicon-16x16.png`])));
     const corner = (pixels: number[]) => hexAt(pixels, 16, 14, 14);
     expect(new Set([corner(plain), corner(staging), corner(local)]).size).toBe(3);
@@ -877,6 +878,44 @@ test("two fingers zoom in on the small pixels, and paint nothing", async ({ brow
 });
 
 // From right to left everything changes sides but the icon. And a name can be as long as the field allows.
+test("a long name begins in sight wherever a browser or a phone shows it", async ({ browser }) => {
+  const name = "Smith & Sons Plumbing and Heating Services";
+  for (const width of [360, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 } });
+    const page = await context.newPage();
+    await open(page, "/generator/");
+    await page.locator(".address input").fill(name);
+    for (const view of ["browser", "phones"]) {
+      await page.locator(`#view-${view}`).click();
+      await settle(page, 400);
+      expect(await misplaced(page, name), `${view} at ${width} px`).toEqual([]);
+      await page.screenshot({ path: `${pictures}/name-${width}-${view}.jpg`, ...shot });
+    }
+    await context.close();
+  }
+});
+
+// The server writes "1.6 KB". A German browser writes "1,6 KB", and React draws the page anew when the first text is not the server's.
+for (const [locale, size] of [
+  ["de-DE", "1,6 KB"],
+  ["ar-EG", "١٫٦ KB"],
+]) {
+  test.describe(`in a browser set to ${locale}`, () => {
+    test.use({ locale });
+
+    test("every page wakes up as it was sent, and then counts like the browser", async ({ page }) => {
+      const problems = watch(page);
+      for (const address of ["/inspector/", "/faq/", "/privacy/", "/", "/generator/"]) {
+        await page.goto(address);
+        await settle(page);
+        expect(problems, address).toEqual([]);
+        if (address === "/") await expect(page.locator(".tree-files li", { hasText: "apple-touch-icon.png" }).locator(".tree-size")).toHaveText(size);
+      }
+      await expect(page.locator(".file-group li", { hasText: "apple-touch-icon.png" }).locator(".file-size").first()).toHaveText(size);
+    });
+  });
+}
+
 test("in Arabic, with a site name of sixty letters", async ({ browser }) => {
   const long = "Donaudampfschifffahrtsgesellschaftskapitänsmützenfabrikantin";
   expect(long).toHaveLength(60);
@@ -901,8 +940,10 @@ test("in Arabic, with a site name of sixty letters", async ({ browser }) => {
     await look("generator");
     await page.locator("#view-browser").click();
     await look("browser");
+    expect(await misplaced(page, long)).toEqual([]);
     await page.locator("#view-phones").click();
     await look("phones");
+    expect(await misplaced(page, long)).toEqual([]);
     if (small) {
       for (const [index, name] of ["design", "check", "files"].entries()) {
         await page.locator(".phone-nav nav button").nth(index + 1).click();
@@ -914,6 +955,17 @@ test("in Arabic, with a site name of sixty letters", async ({ browser }) => {
     expect(JSON.parse(read(zip["site.webmanifest"]))).toMatchObject({ name: long });
     await go("/");
     await look("home", true);
+    // The line that blinks in the headline stands where the next letter goes.
+    const field = page.locator(".typed");
+    const side = () =>
+      field.evaluate((box) => {
+        const { left, right } = box.getBoundingClientRect();
+        const line = box.querySelector(".typed-caret")?.getBoundingClientRect();
+        return line && line.left + line.right > left + right ? "right" : "left";
+      });
+    expect(await side()).toBe("right");
+    await field.locator("input").fill("ع");
+    expect(await side()).toBe("left");
     await go("/inspector/");
     await look("inspector", true);
     await context.close();

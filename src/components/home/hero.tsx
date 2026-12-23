@@ -6,7 +6,7 @@ import { Board, type Stroke } from "@/components/board/board";
 import { Drawn } from "@/components/places/drawn";
 import { plural } from "@/i18n";
 import { useDense, useSay, useTouch } from "@/lib/hooks";
-import { readTyped } from "@/lib/icon/letters";
+import { directionOf, readTyped } from "@/lib/icon/letters";
 import { countTouched } from "@/lib/icon/pixels";
 import { presets, wears } from "@/lib/icon/presets";
 import type { Preset } from "@/lib/icon/presets";
@@ -37,7 +37,7 @@ function Typed({ work, onType, label }: { work: Work; onType: (value: string) =>
   const value = raw ?? typedIn(work);
   const { bgMode, bgColor, bgColor2, textColor } = work.design;
   return (
-    <span className="typed" style={{ background: bgMode === "transparent" ? "var(--chrome)" : bgMode === "gradient" ? `linear-gradient(${bgColor}, ${bgColor2})` : bgColor, color: textColor }}>
+    <span className="typed" dir={value ? directionOf(value) : undefined} style={{ background: bgMode === "transparent" ? "var(--chrome)" : bgMode === "gradient" ? `linear-gradient(${bgColor}, ${bgColor2})` : bgColor, color: textColor }}>
       <input
         value={value}
         size={Math.max(1, value.length)}

@@ -17,6 +17,12 @@ export function isEmoji(letter: string): boolean {
   return /\p{Emoji}/u.test(letter) && (letter.codePointAt(0) ?? 0) >= 0x2600;
 }
 
+/**
+ * The direction a name is read in, by its first letter. `dir="auto"` finds the same, but no style can ask for the
+ * result: the build turns `:dir(rtl)` into a question about the language of the page.
+ */
+export const directionOf = (text: string): "ltr" | "rtl" => (/^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(text) ? "rtl" : "ltr");
+
 /** What somebody typed into the one field on the home page: the newest emoji, or up to three letters. `cut` says that there were more. */
 export function readTyped(value: string): { typed: { emoji: string } | { text: string }; cut: boolean } {
   const letters = graphemes(value);

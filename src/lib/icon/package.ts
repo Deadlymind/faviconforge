@@ -88,6 +88,7 @@ function readme(layout: ZipLayout, pkg: IconPackage, work: Work): string {
   if (layout === "standard") {
     const folder = normalizeBasePath(work.app.basePath);
     const atRoot = folder === "/";
+    const [first, second] = pkg.sites.map((id) => `${id}/`);
     return [
       t("FaviconForge icon package"),
       "",
@@ -99,7 +100,7 @@ function readme(layout: ZipLayout, pkg: IconPackage, work: Work): string {
         : t("The paths in head.html and in site.webmanifest lead there already. Put a copy of favicon.ico in the root of your site as well: some programs look for it only there."),
       ...(isAbroad(folder) ? [t("The file site.webmanifest belongs in the root of your own site, because browsers do not let another site say where yours starts.")] : []),
       "",
-      ...(pkg.sites.length ? [t("The folders {names} hold the same icons with a badge for test sites. The script in head.html picks them by the address of the page.", { names: pkg.sites.map((id) => `${id}/`).join(", ") }), ""] : []),
+      ...(first ? [second ? t("The folders {first} and {second} hold the same icons with a badge for test sites. The script in head.html picks them by the address of the page.", { first, second }) : t("The folder {first} holds the same icons with a badge for test sites. The script in head.html picks them by the address of the page.", { first }), ""] : []),
       design,
       "",
     ].join("\n");

@@ -50,6 +50,34 @@ export async function open(page: Page, address: string): Promise<void> {
   await page.waitForSelector("main canvas", { state: "attached" });
 }
 
+/** Where a name does not begin in sight, or leaves its place, in the drawn windows and phones. Its end may be cut. */
+export const misplaced = (page: Page, name: string): Promise<string[]> =>
+  page.evaluate((wanted) => {
+    const found: string[] = [];
+    let seen = 0;
+    for (const picture of document.querySelectorAll(".window, .phone, .strip")) {
+      if (!picture.checkVisibility()) continue;
+      const frame = picture.getBoundingClientRect();
+      const texts = document.createTreeWalker(picture, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode as Text;
+        const place = text.parentElement;
+        if (!place || text.data.toLowerCase() !== wanted.toLowerCase()) continue;
+        seen += 1;
+        const box = place.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const whole = range.getBoundingClientRect();
+        range.setEnd(text, 1);
+        const first = range.getBoundingClientRect();
+        const where = `${picture.className} ${place.tagName.toLowerCase()} .${place.className || place.parentElement?.className}`;
+        if (first.width === 0 || first.left < Math.max(box.left, frame.left) - 1 || first.right > Math.min(box.right, frame.right) + 1) found.push(`${where}: begins out of sight`);
+        if (whole.top < box.top - 1 || whole.bottom > box.bottom + 1) found.push(`${where}: falls out of its place`);
+      }
+    }
+    return seen ? [...new Set(found)] : ["the name is nowhere"];
+  }, name);
+
 export async function filesIn(download: Download): Promise<Record<string, Uint8Array>> {
   return unzipSync(new Uint8Array(readFileSync(await download.path())));
 }

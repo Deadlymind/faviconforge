@@ -57,7 +57,7 @@
   white-space: nowrap;
   mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
 }
-.window-tab > span:dir(rtl) {
+.window-tab > span[dir="rtl"] {
   mask-image: linear-gradient(to left, #000 calc(100% - 18px), transparent);
 }
 .window-plus {
@@ -87,6 +87,9 @@
   font-size: 14px;
   direction: ltr;
 }
+.window-address > svg {
+  flex: none;
+}
 .window-marks {
   display: flex;
   gap: 6px 22px;
@@ -103,6 +106,24 @@
 .window-marks > span > :first-child {
   flex: none;
 }
+.window-marks > span > span {
+  max-width: 220px;
+}
+/* The box of a name lies on the side where the page begins, and the name is cut where it ends. */
+.window-marks > span > span,
+.window-result b,
+.window-result small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window-result b,
+.window-result small,
+.window-result strong {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
 .window-page {
   min-height: 330px;
   padding: 30px clamp(18px, 6vw, 90px) 40px;
@@ -113,11 +134,14 @@
   margin-block-end: 30px;
   padding: 9px 14px;
   border: 1px solid var(--w-line);
+  overflow: hidden;
   font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .window-result {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
   align-items: center;
   max-width: 520px;
@@ -134,7 +158,6 @@
   background: #f3f5f7;
 }
 .window-result b {
-  display: block;
   font-weight: 500;
   font-size: 14px;
 }
@@ -147,6 +170,7 @@
   color: #1a0dab;
   font-weight: 500;
   font-size: 21px;
+  overflow-wrap: anywhere;
 }
 .window[data-theme="dark"] .window-result strong {
   color: #a8c7fa;

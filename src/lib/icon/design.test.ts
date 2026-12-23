@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { glance, groundFor } from "./bring";
 import { contrastRatio, hexToRgb, normalizeHex, partnerOf } from "./color";
 import { resolveLayout, MASKABLE_SAFE_RADIUS, variantForSize } from "./layout";
-import { graphemes, isEmoji, readTyped } from "./letters";
+import { directionOf, graphemes, isEmoji, readTyped } from "./letters";
 import { nightOf } from "./night";
 import { packedHex, paint, untouched } from "./pixels";
 import { presets, withPreset } from "./presets";
@@ -117,6 +117,10 @@ describe("letters", () => {
     expect(readTyped("F🦊")).toEqual({ typed: { emoji: "🦊" }, cut: false });
     expect(readTyped("🦊🐙")).toEqual({ typed: { emoji: "🐙" }, cut: false });
     expect(readTyped("")).toEqual({ typed: { text: "" }, cut: false });
+  });
+
+  it("a name is read from the side of its first letter", () => {
+    expect(["Ducks", "24 Ducks", "بطة Ducks", "«٢٤ بطة»", "אווז", "Ducks بطة", "", "123", "🦆"].map(directionOf)).toEqual(["ltr", "ltr", "rtl", "rtl", "rtl", "ltr", "ltr", "ltr", "ltr"]);
   });
 });
 

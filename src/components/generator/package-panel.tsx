@@ -2,6 +2,7 @@
 import { CircleCheck, Copy, Download, FileCode2, FileImage, Lightbulb, TriangleAlert } from "lucide-react";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import { firstFiles } from "@/components/home/first";
+import { FileSize } from "@/components/site/file-size";
 import { t } from "@/i18n";
 import { copy, readableSize } from "@/kit";
 import { useSay } from "@/lib/hooks";
@@ -29,7 +30,7 @@ function FileRow({ row }: { row: Row }) {
         {name}
       </span>
       <span className="file-size numbers" data-user-content="">
-        {readableSize(size)}
+        <FileSize bytes={size} />
       </span>
       <button type="button" className="icon-button" aria-label={say("Download {name}", { name })} title={say("Download {name}", { name })} onClick={() => void built.downloadFile(path)}>
         <Download size={18} aria-hidden="true" />

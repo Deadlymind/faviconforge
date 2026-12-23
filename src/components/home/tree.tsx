@@ -2,7 +2,7 @@
 import { FileCode2, FileImage, Folder } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
-import { readableSize } from "@/kit";
+import { FileSize } from "@/components/site/file-size";
 import { anchorOf, howToAdd } from "@/lib/faq";
 import { useSeen } from "@/lib/hooks";
 import type { Work } from "@/lib/icon/types";
@@ -47,7 +47,7 @@ export function Tree({ work, drawing }: { work: Work; drawing: Drawing | null })
                 {name}
               </span>
               <span className="tree-size numbers" data-user-content="">
-                {readableSize(size)}
+                <FileSize bytes={size} />
               </span>
               <span className="tree-use">{purpose}</span>
               <span className="tree-squares" aria-hidden="true">
