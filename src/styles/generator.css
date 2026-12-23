@@ -1179,31 +1179,52 @@
     flex: 0 1 44px;
     min-width: 0;
   }
+  /* Each as wide as its word: in other languages one of the four is often twice as long as the others. */
   .phone-nav nav button {
+    flex: 1 1 auto;
+    min-width: min-content;
     font-size: 12px;
+    overflow-wrap: normal;
+    hyphens: manual;
   }
   .phone-nav .download .btn.main {
+    min-width: min-content;
     max-width: 104px;
     padding-inline: 10px;
     font-size: 22px;
     line-height: 0.95;
     white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: auto;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+  html:not([lang="en"]) .phone-nav .download .btn.main {
+    max-width: 116px;
+    padding-inline: 6px;
+    font-size: 18px;
+    line-height: 1;
   }
 }
 @media (max-width: 349px) {
   .paint-inks .ink:nth-child(n + 8) {
     display: none;
   }
+  .phone-nav {
+    gap: 3px;
+    padding-inline: 2px 4px;
+  }
   .phone-nav nav button {
-    padding-inline: 0;
+    padding-inline: 1px;
     font-size: 11px;
   }
   .phone-nav .download .btn.main {
     max-width: 88px;
     padding-inline: 6px;
     font-size: 20px;
+  }
+  html:not([lang="en"]) .phone-nav .download .btn.main {
+    max-width: 110px;
+    padding-inline: 4px;
+    font-size: 17px;
   }
   .desk .peek {
     gap: 12px;
