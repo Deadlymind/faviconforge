@@ -4,6 +4,10 @@
 
 A free favicon and app icon generator that runs entirely in the browser. There is no backend, database, authentication or paid API: images are read, drawn, encoded and zipped on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/faviconforge/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Three sources**: an uploaded image (PNG, JPEG, WebP or SVG, up to 25 MB), text or initials (seven bundled fonts, up to three weights, any colour), or an emoji.
