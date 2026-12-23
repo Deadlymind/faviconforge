@@ -916,15 +916,15 @@ test("a long name begins in sight wherever a browser or a phone shows it", async
   }
 });
 
-// The server writes "1.6 KB". A German browser writes "1,6 KB", and React draws the page anew when the first text is not the server's.
+// The server writes "1.6 KB". A German page says "1,6 KB", and React draws a page anew when its first text is not the server's.
 for (const [locale, size] of [
   ["de-DE", "1,6 KB"],
-  ["ar-EG", "١٫٦ KB"],
+  ["ar-EG", "1.6 KB"],
 ]) {
   test.describe(`in a browser set to ${locale}`, () => {
     test.use({ locale });
 
-    test("every page wakes up as it was sent, and then counts like the browser", async ({ page }) => {
+    test("every page wakes up as it was sent, and then counts in its language", async ({ page }) => {
       const problems = watch(page);
       for (const address of ["/inspector/", "/faq/", "/privacy/", "/", "/generator/"]) {
         await page.goto(address);

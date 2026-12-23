@@ -3,7 +3,6 @@ import { type RefObject, useCallback, useEffect, useState, useSyncExternalStore 
 import { t } from "@/i18n";
 import { readableSize } from "@/kit";
 import { useLocale } from "@/use-locale";
-import { englishSize } from "./size";
 
 const never = () => () => undefined;
 
@@ -16,11 +15,12 @@ export function useMounted(): boolean {
   );
 }
 
-/**
- * Writes the size of a file with the digits and the comma of this browser. The server does not know which browser asks,
- * so until the page is awake it is written in English: React throws a page away when its first text is not the server's.
- */
-export const useSize = (): ((bytes: number) => string) => (useMounted() ? readableSize : englishSize);
+/** Writes the size of a file with the comma of the language on the page, and writes it anew when that changes. */
+export function useSize(): (bytes: number) => string {
+  const language = useLocale();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another language is another way to write it
+  return useCallback((bytes: number) => readableSize(bytes), [language]);
+}
 
 function useMedia(query: string): boolean {
   const listen = useCallback(
