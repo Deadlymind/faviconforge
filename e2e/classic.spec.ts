@@ -1,6 +1,23 @@
 // The icon that somebody makes in one design, looked for in the other. Runs with both designs behind the real web server.
 import { expect, test } from "@playwright/test";
-import { listen, open, stored } from "./both/steps";
+import { button, listen, open, shows, stored } from "./both/steps";
+
+// The classic design never stores a picture. Leaving the page would lose it.
+test("a picture that is open in the classic design stays open when the design changes", async ({ page, context }) => {
+  const picture = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mOQ6fHAihiGlgQAZyE8AY1gGdQAAAAASUVORK5CYII=";
+  await open(page, "/generator/", "classic");
+  await page.getByRole("tab", { name: "Image" }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: "duck.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+  await expect(page.getByText("duck.png").first()).toBeVisible();
+  const opened = context.waitForEvent("page");
+  await button(page, "classic").filter({ visible: true }).first().click();
+  const beside = await opened;
+  await shows(beside, "new");
+  expect(new URL(beside.url()).pathname).toBe("/generator/");
+  await expect(beside.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("F");
+  await shows(page, "classic");
+  await expect(page.getByText("duck.png").first()).toBeVisible();
+});
 
 test("the icon of the classic design opens in the new one, and stays there as it is", async ({ page }) => {
   test.setTimeout(120_000);
