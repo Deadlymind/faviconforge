@@ -3,6 +3,7 @@
 // the icon from the home page, or colours and letters in the address. It is a step that can be undone.
 // And with nothing of the visitor's own open here, it is the icon that is open in the classic design.
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { t } from "@/i18n";
 import { type Draft, type History, toast, useClassicWork, useDraft } from "@/kit";
 import { classicIcon, classicName, isKnown, know, textOf, workOf } from "@/lib/classic";
@@ -64,7 +65,9 @@ export function useOpening({ value: work, set, reset, undo, canUndo, canRedo }: 
       know(text);
       return null;
     },
-    open: (text) => (nothing ? reset : set)(workOf(text)),
+    // The kit then notes that this icon is known here. The draft must have it before that, or a page that goes away
+    // in the same moment would lose it for good.
+    open: (text) => flushSync(() => (nothing ? reset : set)(workOf(text))),
   });
   return draft;
 }

@@ -497,17 +497,18 @@ test.describe("generator", () => {
     await expect.poll(async () => (await boardColours(page)).join()).toBe(colours.join());
   });
 
+  /** What the classic design writes, in its own words. The generator is not open then. */
+  const write = async (page: Page, letter: string) => {
+    await page.goto("/privacy/");
+    await page.evaluate((value) => {
+      localStorage.setItem("faviconforge:design:v1", JSON.stringify({ source: "text", text: value, fontId: "inter", fontWeight: 900, textColor: "#ffd23f", bgMode: "solid", bgColor: "#101820", shape: "circle", scale: 60 }));
+      localStorage.setItem("faviconforge:webapp:v1", JSON.stringify({ name: "Quiet Quarry", basePath: "/img/", useDefaultName: false }));
+    }, letter);
+  };
   test("opens the icon of the classic design, and leaves it where it is", async ({ page }) => {
     const text = page.getByRole("textbox", { name: "Text", exact: true });
-    /** What the classic design writes, in its own words. */
-    const write = (letter: string) =>
-      page.evaluate((value) => {
-        localStorage.setItem("faviconforge:design:v1", JSON.stringify({ source: "text", text: value, fontId: "inter", fontWeight: 900, textColor: "#ffd23f", bgMode: "solid", bgColor: "#101820", shape: "circle", scale: 60 }));
-        localStorage.setItem("faviconforge:webapp:v1", JSON.stringify({ name: "Quiet Quarry", basePath: "/img/", useDefaultName: false }));
-      }, letter);
     const theirs = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith("faviconforge:"))));
-    await page.goto("/privacy/");
-    await write("Q");
+    await write(page, "Q");
     const kept = await theirs();
     expect(Object.keys(kept)).toHaveLength(2);
     await open(page, "/generator/");
@@ -522,16 +523,16 @@ test.describe("generator", () => {
     await expect(text).toHaveValue("Q");
     expect(await theirs()).toEqual(kept);
     // Changed there and not here: the newer one opens, one step away from the older one.
-    await write("R");
-    await page.reload();
+    await write(page, "R");
+    await page.goto("/generator/");
     await expect(text).toHaveValue("R");
     await page.keyboard.press("Control+z");
     await expect(text).toHaveValue("Q");
     // Changed in both: nothing is taken away, the other one is offered.
     await text.fill("Mine");
     await settle(page, 1000);
-    await write("S");
-    await page.reload();
+    await write(page, "S");
+    await page.goto("/generator/");
     await expect(text).toHaveValue("Mine");
     await page.getByRole("button", { name: "Open that version" }).click();
     await expect(text).toHaveValue("S");
@@ -552,6 +553,25 @@ test.describe("generator", () => {
     await undoIn(page).click();
     await expect(page.getByText("The icon you made in the classic design")).toBeVisible();
     expect(Object.keys(await theirs())).toHaveLength(2);
+  });
+
+  test("an icon of the classic design is kept here before it counts as known", async ({ page }) => {
+    // The page goes away in the very moment in which it notes that it knows this icon.
+    await page.addInitScript(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+        write.call(this, key, value);
+        if (key !== "loadout.classic.icon" || sessionStorage.getItem("left")) return;
+        window.dispatchEvent(new Event("pagehide"));
+        const own = Object.entries(localStorage).filter(([name]) => !name.startsWith("faviconforge:"));
+        sessionStorage.setItem("left", JSON.stringify(own));
+      };
+    });
+    await write(page, "Q");
+    await page.goto("/generator/");
+    await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("Q");
+    const left = JSON.parse((await page.evaluate(() => sessionStorage.getItem("left"))) ?? "[]") as [string, string][];
+    expect(left.filter(([, value]) => value.includes('"text":"Q"'))).toHaveLength(1);
   });
 
   test("letters and colours in the address", async ({ page }) => {
