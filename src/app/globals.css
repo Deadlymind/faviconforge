@@ -180,3 +180,28 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* The button that changes the design needs room on small tablets, where the header is full in these languages. */
+@media (min-width: 48rem) and (max-width: 919.98px) {
+  html:is([lang="es"], [lang="ja"], [lang="nl"], [lang="pl"], [lang="pt"], [lang="ru"], [lang="uk"], [lang="vi"]) body header {
+    :is(nav.items-center, .ms-auto.items-center) {
+      gap: 0;
+    }
+    nav.items-center a {
+      padding-inline: 4px;
+    }
+    [data-size="lg"] {
+      padding-inline: 10px;
+    }
+  }
+}
+@media (min-width: 48rem) and (max-width: 815.98px) {
+  html[lang="ja"] body header nav.items-center a {
+    max-width: calc(6em + 9px);
+    word-break: auto-phrase;
+  }
+  html:is([lang="ru"], [lang="uk"]) body header nav.items-center a {
+    width: min-content;
+    overflow-wrap: normal !important;
+  }
+}
