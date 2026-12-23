@@ -238,3 +238,19 @@ html:is([lang="ru"], [lang="uk"]) h2.text-5xl {
     font-size: 2.1rem;
   }
 }
+
+/* The three shapes of the app icon stay inside their row. */
+html:not([lang="en"]) [data-slot="toggle-group"] > [data-slot="toggle-group-item"]:not([aria-label]) {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+}
+
+/* A long button in the list of hints takes a second line instead of leaving its box. */
+html:not([lang="en"]) li > .flex-wrap > button[data-slot="button"] {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: 1.2;
+}
