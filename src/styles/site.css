@@ -108,6 +108,14 @@ html:not(.dark) .theme-button svg:last-child {
     display: inline-grid;
   }
 }
+@media (max-width: 1160px) {
+  html:is([lang="ru"], [lang="uk"]) :is(.site-tabs, .site-tools .ld-design) {
+    display: none;
+  }
+  html:is([lang="ru"], [lang="uk"]) .pages-button {
+    display: inline-grid;
+  }
+}
 @media (max-width: 420px) {
   .site-tools {
     gap: 0;

@@ -1259,3 +1259,9 @@
     font-size: 14px;
   }
 }
+
+/* "Désactivé" at the end of a heading stays whole. */
+html:not([lang="en"]) .part-state {
+  flex: none;
+  overflow-wrap: normal;
+}
